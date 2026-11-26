@@ -1,0 +1,57 @@
+/* UX layer. Targets WCAG 2.1 AA: text contrast >= 4.5:1, visible focus, 44px touch targets,
+   reduced-motion support, and no information carried by colour alone (values are always printed). */
+:root{--ux-ink:#12302E;--ux-soft:#34504D;--ux-head:#08403F;--ux-link:#0B5654;--ux-gold:#7A5200;--ux-line:#6B8A87}
+/* one text colour system */
+body{font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ux-ink)}
+.kpi-body,.data-tbl td,.data-tbl th,.card-body,.alert-box{color:var(--ux-ink)}
+.card-sub,.db-snap-note,.db-tl-labels,.db-snap-age,.ux-src,.stat-range,.kpi-body .kpi-sub,.kpi-sub{color:var(--ux-soft)!important}
+.note-box{color:#5A4100!important}.insight-box{color:var(--ux-head)!important}
+/* headlines first: card titles and KPI values stand out, supporting text steps back */
+.card-head{color:var(--ux-head)!important;font-size:15px!important;font-weight:700!important;letter-spacing:-.01em}
+.kpi-val,.kpi-body b{color:var(--ux-head)}
+.tab-btn{color:var(--ux-soft)!important;font-size:13px!important;min-height:44px}
+.tab-btn.active{color:var(--ux-head)!important;border-bottom-color:#B47A00!important}
+.tab-btn[hidden]{display:none!important}
+.tab-about{margin-left:auto}
+td,th,.card-sub,.db-tl-labels,.db-snap-note,.ux-src,.kpi-sub{font-size:max(12px,.75rem)!important}
+:focus-visible{outline:3px solid #B47A00!important;outline-offset:2px}
+.ux-skip{position:absolute;left:-999px;top:8px;background:var(--ux-head);color:#fff;padding:10px 16px;border-radius:6px;z-index:3000}
+.ux-skip:focus{left:8px}
+/* collapsed descriptions */
+.ux-more{display:inline}
+.ux-more>summary{display:inline;cursor:pointer;font-weight:600;color:var(--ux-link);font-size:12px;list-style:none;margin-left:4px;text-decoration:underline}
+.ux-more>summary::-webkit-details-marker{display:none}
+.ux-more[open]>summary{display:block;margin:4px 0}
+.ux-more>div{margin-top:4px}
+/* table share bars */
+.sb{display:inline-block;width:56px;height:8px;background:#E2ECEA;border-radius:4px;vertical-align:middle;overflow:hidden}
+.sb>i{display:block;height:100%;background:#0F5B5A}
+/* progress bar */
+.ux-progress{width:min(360px,80%);height:10px;margin:12px auto;background:#E2ECEA;border-radius:6px;overflow:hidden;position:relative}
+.ux-progress>i{display:block;height:100%;width:35%;background:#0F5B5A;border-radius:6px;animation:uxind 1.2s ease-in-out infinite}
+.ux-progress.det>i{animation:none;width:0;transition:width .2s linear}
+@keyframes uxind{0%{margin-left:-35%}100%{margin-left:100%}}
+.ux-progress-lbl{font-size:12px;color:var(--ux-soft);text-align:center}
+/* filters + badges + BA tab */
+.ux-filters{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 10px}
+.ux-filters select,#exp-search{min-height:40px;border:1px solid var(--ux-line)!important;border-radius:6px;font-size:13px!important;padding:4px 8px;background:#fff;color:var(--ux-ink)}
+.ux-take{padding:0 16px 6px;font-weight:600;font-size:13px;color:var(--ux-head)}
+.ux-src{padding:6px 16px 12px}
+.ux-badge{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;color:#fff;font-size:11px;font-weight:700;vertical-align:middle}
+.ux-empty{padding:24px;border:2px dashed var(--ux-line);border-radius:10px;background:#fff;line-height:1.6}
+.ux-empty code{background:#EEF4F3;padding:1px 5px;border-radius:4px}
+/* mobile / all devices */
+#tab-nav{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:0 8px!important}
+.tab-btn{white-space:nowrap;padding:10px 14px!important}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+img,svg{max-width:100%}
+@media (max-width:900px){.grid-map,.grid-2,.grid-wide{grid-template-columns:1fr!important}}
+@media (max-width:700px){
+  .kpi-row{grid-template-columns:1fr 1fr!important;gap:8px!important}
+  .kpi-card{padding:12px!important}.card-body{padding:4px!important}
+  .hdr-filters{width:100%}.hdr-filters select{flex:1 1 45%;min-height:40px}
+  .card-head{font-size:14px!important}
+  #ai-fab .ai-fab-label{display:none}
+}
+@media (max-width:420px){.kpi-row{grid-template-columns:1fr!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
