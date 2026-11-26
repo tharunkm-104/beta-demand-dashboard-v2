@@ -33,7 +33,7 @@ const SECTORS = [
   {
     id: "healthcare", label: "Healthcare", csv: "healthcare.csv",
     tagline: "Nurses, doctors, care & allied health",
-    scope: "Int'l Standards codes 22 · 32 · 53", accent: "#0F5B5A",
+    scope: "ISCO 22 · 32 · 53", accent: "#0F5B5A",
     source: "StepStone Germany",
     kpiNoun: "Clinical Healthcare",
     catColumn: "Employer_Category", catLabel: "Employer Sector", catLabelPlural: "Employer Sectors",     // used in KPI/alert copy
@@ -48,7 +48,7 @@ const SECTORS = [
   {
     id: "hospitality", label: "Hospitality", csv: "hospitality.csv",
     tagline: "Hotels, kitchens, service & events",
-    scope: "Int'l Standards codes 14 · 51 · 91 · 94", accent: "#C4880C",
+    scope: "ISCO Standards codes 14 · 51 · 91 · 94", accent: "#C4880C",
     source: "StepStone Germany", kpiNoun: "Hospitality",
     catColumn: "Employer_Category", catLabel: "Employer Sector", catLabelPlural: "Employer Sectors",
     staticTabs: [
@@ -61,7 +61,7 @@ const SECTORS = [
   {
     id: "construction", label: "Construction", csv: "construction.csv",
     tagline: "Skilled building trades & site labour",
-    scope: "Int'l Standards codes 71 · 72 · 74 · 93", accent: "#2D9B9A",
+    scope: "ISCO Standards codes 71 · 72 · 74 · 93", accent: "#2D9B9A",
     source: "StepStone Germany", kpiNoun: "Construction",
     staticTabs: [],
     icon: "M3 21h18M6 21V9l6-4 6 4v12M9 21v-6h6v6"
@@ -69,7 +69,7 @@ const SECTORS = [
   {
     id: "logistics", label: "Logistics & Transport", csv: "logistics.csv",
     tagline: "Drivers, warehouse, dispatch & supply chain",
-    scope: "Int'l Standards codes 83 · 93 · 43", accent: "#3B6E8F",
+    scope: "ISCO Standards codes 83 · 93 · 43", accent: "#3B6E8F",
     source: "StepStone Germany", kpiNoun: "Logistics",
     catColumn: "Employer_Category", catLabel: "Employer Sector", catLabelPlural: "Employer Sectors",
     staticTabs: [
