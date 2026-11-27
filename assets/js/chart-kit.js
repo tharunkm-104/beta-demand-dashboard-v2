@@ -134,11 +134,12 @@ function linesFromPoint(pt){
     if (cd.length > 2) lines.push(Number(cd[2]).toLocaleString() + ' postings' +
                                   (cd.length > 3 ? ' \u00b7 ' + cd[3] + '%' : ''));
   } else {
-    var lab = stripTags(String(pt.orientation === 'h' ? pt.y : pt.x));
-    var val = pt.orientation === 'h' ? pt.x : (pt.z != null ? pt.z : pt.y);
+    var hz = ((pt.data && pt.data.orientation) || pt.orientation) === 'h';
+    var lab = stripTags(String(hz ? pt.y : pt.x));
+    var val = hz ? pt.x : (pt.z != null ? pt.z : pt.y);
     if (pt.data && pt.data.name) lines.push(pt.data.name);
     lines.push(lab);
-    if (val != null && val !== lab) lines.push(Number(val).toLocaleString());
+    if (val != null && val !== lab) lines.push(isNaN(Number(val)) ? String(val) : Number(val).toLocaleString());
   }
   return lines.filter(Boolean);
 }
