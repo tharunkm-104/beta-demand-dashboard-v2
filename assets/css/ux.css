@@ -55,3 +55,10 @@ img,svg{max-width:100%}
 }
 @media (max-width:420px){.kpi-row{grid-template-columns:1fr!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* legends with colour boxes, side-by-side charts */
+.ux-leg{display:flex;flex-wrap:wrap;gap:6px 18px;padding:2px 16px 8px;font-size:12.5px;color:var(--ux-ink)}
+.ux-leg i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(0,0,0,.3)}
+.ux-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 10px}
+.ux-sub{font-weight:700;font-size:13px;color:var(--ux-head);padding:4px 6px 0}
+@media (max-width:760px){.ux-split{grid-template-columns:1fr}}
