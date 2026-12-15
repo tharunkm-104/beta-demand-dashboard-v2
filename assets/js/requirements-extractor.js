@@ -6,9 +6,10 @@
    differed), with the same context vetoes that kill the known false positives
    ("unlimited employment contract", EEO boilerplate, "Visa Card Gold",
    organising visas for clients as a job task).
-   Runs client-side over the loaded rows and feeds the Qualifications & Skills
-   tab with visa and job-requirement classifications for the top 10 ISCO-4
-   occupations.
+   Runs client-side: run() tags every loaded posting once (cached), and
+   aggregate() counts those tags for whatever rows the header filters select.
+   It feeds the Requirements tab (Skills & Qualifications, Visa & Mobility
+   Signals) and the AI assistant's context.
    ========================================================================== */
 
 var REQX = (function () {
@@ -154,45 +155,142 @@ var REQX = (function () {
     return { visa: visa, job: job };
   }
 
-  /* Run over the full loaded dataset in chunks; aggregate per top-10 ISCO-4
-     occupation; cache on the DATA object so the work happens once per load. */
+  /* ---- signal kinds (how a visa / mobility signal reads for a candidate from
+     abroad). Used to group and colour the Visa & Mobility view. ------------- */
+  var RECOGNITION = "Recognition of foreign qualification (Anerkennung)";
+  var SUPPORT = "Visa / relocation support offered by employer";
+  var KIND = {};
+  KIND[SUPPORT] = "support";
+  KIND["EU Blue Card"] = "support";
+  KIND[RECOGNITION] = "support";
+  KIND["Work permit required"] = "condition";
+  KIND["Residence permit / residence title"] = "condition";
+  KIND["EU / EEA / Swiss citizenship or equivalent status"] = "condition";
+  KIND["Unrestricted labour market access"] = "condition";
+  KIND["Legal entitlement to work in Germany/EU"] = "condition";
+  KIND["Registration / status documents required"] = "condition";
+  KIND["Visa requirement"] = "mention";
+  KIND["EU / international driving licence accepted or required"] = "mention";
+  var KIND_LABEL = { support: "Pathway or support offered", condition: "Eligibility condition", mention: "Mentioned, no direction" };
+  var FORMAL = { "Completed vocational training / apprenticeship": 1, "University degree / higher education": 1,
+                 "Master craftsman / IHK chamber qualification": 1 };
+
+  /* "German language (CEFR B1/B2)" -> "German language skills", etc. */
+  function baseTag(t){
+    if (t.indexOf("German language (CEFR") === 0) return "German language skills";
+    if (t.indexOf("Driving licence (class") === 0) return "Driving licence";
+    if (t.indexOf("Professional experience (") === 0) return "Professional experience required";
+    return t;
+  }
+
+  /* ---- 1. TAG every posting once ------------------------------------------
+     Runs in chunks so the page stays responsive, and caches per-row tag ids on
+     DATA._reqx. Filters never re-run it: aggregate() reads the cache.        */
   function run(DATA, ensureIdx, rowToIdx, onProgress, onDone){
     if (DATA._reqx){ onDone(DATA._reqx); return; }
     /* If a scan is already running (e.g. started early on hover), attach to it instead of starting a second one */
     if (DATA._reqxQ){ DATA._reqxQ.push({ p: onProgress, d: onDone }); return; }
     DATA._reqxQ = [{ p: onProgress, d: onDone }];
     onProgress = function(v){ DATA._reqxQ.forEach(function(q){ if (q.p) q.p(v); }); };
-    var _finish = onDone;
     onDone = function(res){ var q = DATA._reqxQ; DATA._reqxQ = null; q.forEach(function(x){ if (x.d) x.d(res); }); };
     ensureIdx();
     var rows = DATA.rows, R = DATA.raw, i = 0, N = rows.length;
-    var occCount = {};
-    rows.forEach(function(r){ if (r[4] >= 0){ var o = DATA.lookup.isco4[r[4]]; occCount[o] = (occCount[o]||0)+1; } });
-    var top10 = Object.keys(occCount).sort(function(a,b){ return occCount[b]-occCount[a]; }).slice(0,10);
-    var topSet = {}; top10.forEach(function(o){ topSet[o] = { total: 0, visa: {}, job: {}, anyVisa: 0 }; });
+    var names = [], ids = {}, isVisa = [], tagsByRow = new Array(N);
+    function idOf(t, visa){
+      if (!(t in ids)){ ids[t] = names.length; names.push(t); isVisa.push(!!visa); }
+      return ids[t];
+    }
 
     function step(){
       var end = Math.min(i + 250, N);
       for (; i < end; i++){
-        var r = rows[i];
-        if (r[4] < 0) continue;
-        var occ = DATA.lookup.isco4[r[4]];
-        var agg = topSet[occ];
-        if (!agg) continue;
-        var ix = rowToIdx.get(r);
+        var ix = rowToIdx.get(rows[i]);
         var text = collapse(R.req[ix]) + " || " + collapse(R.desc[ix]) + " || " + collapse(R.title[ix]);
-        var out = extractOne(text);
-        agg.total++;
-        if (out.visa.length) agg.anyVisa++;
-        out.visa.forEach(function(t){ agg.visa[t] = (agg.visa[t]||0)+1; });
-        out.job.forEach(function(t){ agg.job[t]  = (agg.job[t] ||0)+1; });
+        var out = extractOne(text), t = [];
+        out.visa.forEach(function(s){ t.push(idOf(s, true)); });
+        out.job.forEach(function(s){ t.push(idOf(s, false)); });
+        tagsByRow[ix] = t.length ? t : null;
       }
       if (onProgress) onProgress(Math.round(i / N * 100));
       if (i < N) setTimeout(step, 0);
-      else { DATA._reqx = { top10: top10, agg: topSet, counts: occCount }; onDone(DATA._reqx); }
+      else {
+        DATA._reqx = { names: names, isVisa: isVisa, tagsByRow: tagsByRow,
+                       base: names.map(baseTag), kind: names.map(function(n){ return KIND[n] || null; }) };
+        onDone(DATA._reqx);
+      }
     }
     step();
   }
 
-  return { run: run, extractOne: extractOne };
+  /* ---- 2. AGGREGATE over any subset of rows (the current filter selection) ---
+     Returns sector-wide, per-occupation and per-state counts. Cheap: it only
+     reads the cached tag ids.                                                  */
+  function aggregate(DATA, rows, rowToIdx){
+    var X = DATA._reqx;
+    if (!X) return null;
+    /* per bucket: total postings; postings with any visa signal (anyVisa), with
+       visa/relocation support offered (support), with any pathway or support
+       signal (pathway: support, Blue Card or recognition), with an eligibility
+       condition, with recognition, and with a formal-qualification ask (formal) */
+    function blank(){ return { total: 0, anyVisa: 0, support: 0, pathway: 0, condition: 0, recognition: 0, formal: 0,
+                               visa: {}, mob: {}, job: {}, jobBase: {}, cefr: {} }; }
+    var all = blank(), occ = {}, state = {};
+    var recId = X.names.indexOf(RECOGNITION), supId = X.names.indexOf(SUPPORT);
+
+    rows.forEach(function(r){
+      var t = X.tagsByRow[rowToIdx.get(r)] || [];
+      var o = r[4] >= 0 ? DATA.lookup.isco4[r[4]] : null;
+      var s = r[0] >= 0 ? DATA.lookup.states[r[0]] : null;
+      var targets = [all];
+      if (o) targets.push(occ[o] = occ[o] || blank());
+      if (s) targets.push(state[s] = state[s] || blank());
+
+      var anyV = false, anyC = false, anyP = false, sup = false, rec = false, frm = false, seenBase = {}, lv = {};
+      t.forEach(function(id){
+        var name = X.names[id];
+        if (X.isVisa[id]) anyV = true;
+        if (X.kind[id] === "condition") anyC = true;
+        if (X.kind[id] === "support") anyP = true;
+        if (id === supId) sup = true;
+        if (id === recId) rec = true;
+        if (FORMAL[name]) frm = true;
+        if (name.indexOf("German language (CEFR ") === 0)
+          name.slice(22, -1).split("/").forEach(function(l){ lv[l] = 1; });
+      });
+      targets.forEach(function(a){
+        a.total++;
+        if (anyV) a.anyVisa++;
+        if (anyC) a.condition++;
+        if (anyP) a.pathway++;
+        if (sup)  a.support++;
+        if (rec)  a.recognition++;
+        if (frm)  a.formal++;
+        t.forEach(function(id){
+          var name = X.names[id];
+          if (X.isVisa[id]) a.visa[name] = (a.visa[name] || 0) + 1;
+          if (X.kind[id]) a.mob[name] = (a.mob[name] || 0) + 1;
+          if (!X.isVisa[id]) a.job[name] = (a.job[name] || 0) + 1;
+        });
+        var lvs = Object.keys(lv);
+        if (lvs.length) a.cefrAny = (a.cefrAny || 0) + 1;
+        lvs.forEach(function(l){ a.cefr[l] = (a.cefr[l] || 0) + 1; });
+      });
+      /* base requirement counts once per posting (B1 and B2 variants are one "German" ask) */
+      t.forEach(function(id){
+        if (X.isVisa[id] && id !== recId) return;
+        var b = X.base[id];
+        if (seenBase[b]) return; seenBase[b] = 1;
+        targets.forEach(function(a){ a.jobBase[b] = (a.jobBase[b] || 0) + 1; });
+      });
+    });
+
+    var topOcc = Object.keys(occ).filter(function(k){ return k !== "Unclassified"; })
+      .sort(function(a, b){ return occ[b].total - occ[a].total; }).slice(0, 10);
+    return { all: all, occ: occ, state: state, topOcc: topOcc };
+  }
+
+  function kindOf(tag){ return KIND[tag] || null; }
+
+  return { run: run, aggregate: aggregate, extractOne: extractOne, kindOf: kindOf,
+           KIND_LABEL: KIND_LABEL, RECOGNITION: RECOGNITION, SUPPORT: SUPPORT };
 })();

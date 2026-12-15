@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <link rel="stylesheet" href="assets/css/dashboard.css?v=20261113-3">
 <link rel="stylesheet" href="assets/css/footer.css?v=20261113-3">
-<link rel="stylesheet" href="assets/css/ux.css?v=20261126">
+<link rel="stylesheet" href="assets/css/ux.css?v=20261215">
 </head>
 <body>
 
@@ -28,6 +28,7 @@
       <span class="t1" id="hdr-t1">Sector Demand Intelligence</span>
       <span class="t2" id="hdr-t2">German Labour Market · StepStone Germany</span>
     </div>
+    <a class="hdr-internal" data-feature="badge.internal" href="admin.html" title="You are seeing the internal view. Open to sign out.">Internal view</a>
   </div>
   <div class="hdr-filters">
     <select id="hdr-switch" class="hdr-switch" onchange="switchSector(this.value)" title="Switch sector" aria-label="Switch sector"></select>
@@ -37,7 +38,7 @@
     <select id="flt-isic" onchange="applyFilters()" aria-label="Filter by employer type">
       <option value="ALL">All Employer Types</option>
     </select>
-    <div class="hdr-toggles">
+    <div class="hdr-toggles" data-feature="filters.dataQuality">
       <label title="Removes rows that repeat the exact same Job ID (a scraping artifact). The current files have no repeated IDs, so this changes nothing today."><input type="checkbox" id="flt-genuine" checked onchange="applyFilters()"> Remove Duplicate Job IDs</label>
       <label title="Hides postings whose employer industry could not be identified with confidence (Low confidence, empty or unclear)."><input type="checkbox" id="flt-clearcat" checked onchange="applyFilters()"> Hide Unclear Employer Categories</label>
       <label title="Hides postings that have no ISCO-08 occupation code."><input type="checkbox" id="flt-clearocc" checked onchange="applyFilters()"> Hide Unclassified Occupations</label>
@@ -61,13 +62,17 @@
 })();
 </script>
 
-<!-- TAB NAV (Overview/Roles/Regional/Explorer fixed; static tabs appended by JS) -->
+<!-- TAB NAV. Every tab carries data-feature (see assets/js/access.js): a tab the
+     viewer's role may not see is removed at start-up. About & Methods is added
+     last by dashboard.js (from sectors.js) and sits apart on the right. -->
 <nav id="tab-nav">
-  <button class="tab-btn active" data-tab="overview" onclick="showTab('overview',this)">Overview</button>
-  <button class="tab-btn" data-tab="roles" onclick="showTab('roles',this)">Analysis</button>
-  <button class="tab-btn" data-tab="regional" onclick="showTab('regional',this)">Regional Map</button>
-  <button class="tab-btn" data-tab="classify" onclick="showTab('classify',this)">Occupations &amp; Employers</button>
-  <button class="tab-btn" data-tab="explorer" onclick="showTab('explorer',this)">Data Explorer</button>
+  <button class="tab-btn active" data-tab="overview" data-feature="tab.overview" onclick="showTab('overview',this)">Overview</button>
+  <button class="tab-btn" data-tab="roles" data-feature="tab.analysis" onclick="showTab('roles',this)">Analysis</button>
+  <button class="tab-btn" data-tab="regional" data-feature="tab.regional" onclick="showTab('regional',this)">Regional Map</button>
+  <button class="tab-btn" data-tab="classify" data-feature="tab.classify" onclick="showTab('classify',this)">Occupations &amp; Employers</button>
+  <button class="tab-btn" data-tab="requirements" data-feature="tab.requirements" onclick="showTab('requirements',this)">Requirements</button>
+  <button class="tab-btn" data-tab="insights" data-feature="tab.insights" onclick="showTab('insights',this)">Insights</button>
+  <button class="tab-btn tab-internal" data-tab="postings" data-feature="tab.postings" onclick="showTab('postings',this)" title="Internal view only">Postings <span class="tab-tag">internal</span></button>
 </nav>
 
 <!-- LOAD / ERROR STATUS -->
@@ -83,6 +88,14 @@
 <!-- ====== OVERVIEW ====== -->
 <section id="tab-overview" class="tab-panel active" hidden>
   <div class="data-banner" id="data-banner"></div>
+
+  <nav class="q-strip" aria-label="Questions this dashboard answers">
+    <span class="q-strip-lbl">Find the answer to</span>
+    <button type="button" class="q-btn" onclick="goTab('regional')"><b>Where</b> is the demand?</button>
+    <button type="button" class="q-btn" onclick="goTab('classify')"><b>What</b> roles and employers?</button>
+    <button type="button" class="q-btn" onclick="goTab('requirements')"><b>Requirements</b>: skills, qualifications, visa</button>
+    <button type="button" class="q-btn" onclick="goTab('insights')"><b>How long</b> does it take to fill?</button>
+  </nav>
 
   <div class="kpi-row">
     <div class="kpi-card"><div class="kpi-accent" style="background:#1A7B7A"></div><div class="kpi-body" id="kpi-total"></div></div>
@@ -113,7 +126,7 @@
 
   <div class="card card-g" style="margin-top:14px">
     <div class="card-head">Who Is Hiring?</div>
-    <div class="card-sub">The ten largest employer sectors by demand, each measured as a percentage of all postings, with the full card width so every sector name is readable. The Data Explorer tab carries the full sector list and a guide to what each category includes.</div>
+    <div class="card-sub">The ten largest employer sectors by demand, each measured as a percentage of all postings, with the full card width so every sector name is readable. The Occupations &amp; Employers tab carries the full sector list and a guide to what each category includes.</div>
     <div class="card-body"><div id="chart-isic"></div></div>
   </div>
 
@@ -169,10 +182,10 @@
   </div>
 </section>
 
-<!-- ====== DATA EXPLORER ====== -->
-<section id="tab-explorer" class="tab-panel" hidden>
+<!-- ====== POSTINGS (internal view only: data-feature="tab.postings") ====== -->
+<section id="tab-postings" class="tab-panel" data-feature="tab.postings" hidden>
   <div class="note-box" id="explorer-note">
-    This is the raw posting-level data behind every chart in the dashboard, and all of the header filters for state, employer type and duplicate Job IDs apply to it. Each row is a single job posting. Long description, requirement and benefit text is shortened to three lines to keep the table readable, and the complete text appears when you hover over the cell; the original listing is always one click away through the link in the final column.
+    <b>Internal view.</b> The posting-level data behind every chart, for quality checks. Visitors to the public dashboard do not see this tab. All header filters apply, and each row is one job posting with a link to the original listing.
   </div>
   <div class="card card-b">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px;gap:12px;flex-wrap:wrap">
@@ -186,11 +199,6 @@
     </div>
     <div class="tbl-wrap" id="explorer-full"></div>
     <div id="explorer-nav" style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid #D4E5E5;font-size:11px"></div>
-  </div>
-  <div class="card card-b" style="margin-top:14px">
-    <div class="card-head">Top 25 Advertised Job Titles</div>
-    <div class="card-sub">The job titles employers use most often across the sector, with the number of postings, the ISCO-4 occupation each title was classified into, and the employer sector that advertises it most.</div>
-    <div class="tbl-wrap" id="tier-title-table"></div>
   </div>
 </section>
 
@@ -225,8 +233,11 @@
       <div class="card-sub">An aggregate view giving the posting count, the share open to part-time work, the leading employer sector and the leading state for each occupational group.</div>
       <div class="tbl-wrap" id="explorer-table"></div>
     </div>
-
-
+    <div class="card card-b" style="margin-bottom:14px">
+      <div class="card-head">Top 25 Advertised Job Titles</div>
+      <div class="card-sub">The job titles employers use most often across the sector, with the number of postings, the ISCO-4 occupation each title was classified into, and the employer sector that advertises it most.</div>
+      <div class="tbl-wrap" id="tier-title-table"></div>
+    </div>
   </div>
 
   <!-- ---- EMPLOYER SECTORS (ISIC-2) ---- -->
@@ -280,6 +291,86 @@
   </div>
 </section>
 
+<!-- ====== REQUIREMENTS (skills & qualifications + visa & mobility signals) ======
+     Live extraction from posting text (assets/js/requirements-extractor.js);
+     every figure respects the header filters. The sector's India-Germany
+     qualification guide (sector.qualsContent) is loaded under Skills. -->
+<section id="tab-requirements" class="tab-panel" data-feature="tab.requirements" hidden>
+  <div class="insight-box">
+    <b>What employers ask for.</b> Requirements are read from every posting's requirements, description and title text, using GATI's rule engine with context checks that filter out false positives (for example "Visa credit card" or equal-opportunity boilerplate). Shares are of the postings passing the header filters.
+  </div>
+
+  <div class="sub-tab-nav" id="req-sub-nav">
+    <button class="sub-btn active" onclick="showReqView('skills',this)">Skills &amp; Qualifications</button>
+    <button class="sub-btn" onclick="showReqView('visa',this)">Visa &amp; Mobility Signals</button>
+  </div>
+
+  <div id="req-scan" class="card req-scan">
+    <div class="ux-progress det" role="progressbar" aria-label="Reading postings" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <div class="ux-progress-lbl" id="req-scan-lbl">Reading postings…</div>
+  </div>
+
+  <!-- ---- SKILLS & QUALIFICATIONS ---- -->
+  <div id="rv-skills" class="sub-panel active">
+    <div class="kpi-row">
+      <div class="kpi-card"><div class="kpi-accent" style="background:#1A7B7A"></div><div class="kpi-body" id="req-k1"></div></div>
+      <div class="kpi-card"><div class="kpi-accent" style="background:#1A7B7A"></div><div class="kpi-body" id="req-k2"></div></div>
+      <div class="kpi-card"><div class="kpi-accent" style="background:#1A7B7A"></div><div class="kpi-body" id="req-k3"></div></div>
+      <div class="kpi-card"><div class="kpi-accent" style="background:#1A7B7A"></div><div class="kpi-body" id="req-k4"></div></div>
+    </div>
+    <div class="grid-2" style="grid-template-columns:3fr 2fr">
+      <div class="card card-t">
+        <div class="card-head">Most-Requested Requirements</div>
+        <div class="card-sub">Each bar is the share of postings that state the requirement at least once. A posting can state several.</div>
+        <div class="card-body"><div id="req-skills-chart"></div></div>
+      </div>
+      <div class="card card-g">
+        <div class="card-head">German Level Asked For</div>
+        <div class="card-sub">Postings that name a CEFR level for German, by level. A posting naming two levels (for example "B1/B2") counts under both.</div>
+        <div class="card-body"><div id="req-cefr-chart"></div></div>
+      </div>
+    </div>
+    <div class="card card-b" style="margin-top:14px">
+      <div class="card-head">Requirements by Occupation</div>
+      <div class="card-sub">The ten largest occupations in the selection, with the requirements their employers state most often (share of that occupation's postings).</div>
+      <div class="tbl-wrap" id="req-occ-table"></div>
+    </div>
+    <div id="req-quals-content"></div>
+  </div>
+
+  <!-- ---- VISA & MOBILITY SIGNALS ---- -->
+  <div id="rv-visa" class="sub-panel">
+    <div class="kpi-row">
+      <div class="kpi-card"><div class="kpi-accent" style="background:#1A7B7A"></div><div class="kpi-body" id="visa-k1"></div></div>
+      <div class="kpi-card"><div class="kpi-accent" style="background:#0F5B5A"></div><div class="kpi-body" id="visa-k2"></div></div>
+      <div class="kpi-card"><div class="kpi-accent" style="background:#C98A0B"></div><div class="kpi-body" id="visa-k3"></div></div>
+      <div class="kpi-card"><div class="kpi-accent" style="background:#0F5B5A"></div><div class="kpi-body" id="visa-k4"></div></div>
+    </div>
+    <div class="card card-t">
+      <div class="card-head">Signals Stated by Employers</div>
+      <div class="card-sub">Share of postings carrying each visa, work-authorisation or mobility signal. Colour shows how the signal reads for a candidate from abroad.</div>
+      <div class="ux-leg" id="visa-leg"></div>
+      <div class="card-body"><div id="visa-signal-chart"></div></div>
+    </div>
+    <div class="card card-b" style="margin-top:14px">
+      <div class="card-head">Visa Signals by Occupation</div>
+      <div class="card-sub">The ten largest occupations in the selection: how many of their postings carry any visa or work-authorisation signal, and which ones.</div>
+      <div class="tbl-wrap" id="visa-occ-table"></div>
+    </div>
+    <div class="card card-g" style="margin-top:14px">
+      <div class="card-head">Where Employers Offer Support</div>
+      <div class="card-sub">States with at least 30 postings in the selection, ranked by the share of postings that offer visa or relocation support or name a recognition or Blue Card pathway.</div>
+      <div class="card-body"><div id="visa-state-chart"></div></div>
+    </div>
+    <div class="note-box" style="margin-top:14px">
+      A low signal share is expected and meaningful: German employers rarely spell out visa sponsorship in job ads, even where demand is acute. That gap in recruitment infrastructure is what GATI works to close.
+    </div>
+  </div>
+</section>
+
+<!-- ====== INSIGHTS (StepStone vs official BA statistics; drawn by benchmark.js) ====== -->
+<section id="tab-insights" class="tab-panel" data-feature="tab.insights" hidden></section>
+
 <!-- ====== STATIC (per-sector) TABS mount here ====== -->
 <div id="static-tabs"><!-- About/Methods, Qualifications etc. injected from /content --></div>
 
@@ -309,14 +400,15 @@
   </div>
 </footer>
 
-<script src="assets/js/sectors.js?v=20261113-3"></script>
+<script src="assets/js/sectors.js?v=20261215"></script>
+<script src="assets/js/access.js?v=20261215"></script>
 <script src="assets/js/data-loader.js?v=20261113-3"></script>
-<script src="assets/js/requirements-extractor.js?v=20261113-3"></script>
+<script src="assets/js/requirements-extractor.js?v=20261215"></script>
 <script src="assets/js/role-meta.js?v=20261113-3"></script>
-<script src="assets/js/chart-kit.js?v=20261113-3"></script>
-<script src="assets/js/dashboard.js?v=20261113-3"></script>
-<script src="assets/js/benchmark.js?v=20261126"></script>
-<script src="assets/js/ux.js?v=20261126"></script>
+<script src="assets/js/chart-kit.js?v=20261215"></script>
+<script src="assets/js/dashboard.js?v=20261215"></script>
+<script src="assets/js/benchmark.js?v=20261215"></script>
+<script src="assets/js/ux.js?v=20261215"></script>
 
 <!-- Back-to-top button -->
 <style>
@@ -562,14 +654,8 @@
     var topSt=Object.entries(stC).sort(function(a,b){return b[1]-a[1];}).slice(0,6)
       .map(function(e){ return {name:e[0], count:e[1], pct:+(e[1]/total*100).toFixed(1)}; });
 
-    /* visa signal (from cached REQX if available) */
-    var visaSig = DATA._reqx ? (function(){
-      var total_v=0, withSig=0;
-      Object.keys(DATA._reqx.agg||{}).forEach(function(o){
-        var a=DATA._reqx.agg[o]; total_v+=a.total||0; withSig+=a.anyVisa||0;
-      });
-      return total_v ? +(withSig/total_v*100).toFixed(1) : null;
-    })() : null;
+    /* visa signal share of the current selection (null until the Requirements scan has run) */
+    var visaSig = window.visaSignalPct ? visaSignalPct() : null;
 
     return {
       sector:   APP.sector ? APP.sector.label : '',

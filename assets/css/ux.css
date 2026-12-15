@@ -12,7 +12,18 @@ body{font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif;color:va
 .tab-btn{color:var(--ux-soft)!important;font-size:13px!important;min-height:44px}
 .tab-btn.active{color:var(--ux-head)!important;border-bottom-color:#B47A00!important}
 .tab-btn[hidden]{display:none!important}
-.tab-about{margin-left:auto}
+/* About & Methods: set apart on the right as a button (dark fill, white text) */
+.tab-btn.tab-about{margin:5px 0 5px auto!important;align-self:center;min-height:36px!important;padding:7px 18px!important;
+  background:#0A3E3D;color:#fff!important;border:0!important;border-radius:8px;font-weight:600;
+  box-shadow:0 1px 3px rgba(10,62,61,.25)}
+.tab-btn.tab-about:hover{background:#0F5B5A;color:#fff!important}
+.tab-btn.tab-about.active{background:#0F5B5A;color:#fff!important;box-shadow:inset 0 -3px 0 #E5B04A}
+/* internal-view markers (assets/js/access.js) */
+.tab-internal .tab-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;border:1px dashed #7A5200;
+  color:#7A5200;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;vertical-align:1px}
+.hdr-internal{flex-shrink:0;margin-left:10px;padding:3px 10px;border-radius:999px;background:#E5B04A;color:#2A1E00;
+  font-size:11px;font-weight:700;text-decoration:none;letter-spacing:.03em;white-space:nowrap}
+.hdr-internal:hover{background:#F0C46A}
 td,th,.card-sub,.db-tl-labels,.db-snap-note,.ux-src,.kpi-sub{font-size:max(12px,.75rem)!important}
 :focus-visible{outline:3px solid #B47A00!important;outline-offset:2px}
 .ux-skip{position:absolute;left:-999px;top:8px;background:var(--ux-head);color:#fff;padding:10px 16px;border-radius:6px;z-index:3000}
@@ -59,6 +70,22 @@ img,svg{max-width:100%}
 /* legends with colour boxes, side-by-side charts */
 .ux-leg{display:flex;flex-wrap:wrap;gap:6px 18px;padding:2px 16px 8px;font-size:12.5px;color:var(--ux-ink)}
 .ux-leg i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(0,0,0,.3)}
+.ux-hatch{background:repeating-linear-gradient(135deg,#8A6884 0 3px,#D8C8D4 3px 6px)!important}
 .ux-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 10px}
+
+/* Overview: the stakeholder questions, each a shortcut to the tab that answers it */
+.q-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
+.q-strip-lbl{font-size:12px;font-weight:600;color:var(--ux-soft);margin-right:2px}
+.q-btn{min-height:38px;padding:6px 14px;border:1px solid #B9D3D1;border-radius:999px;background:#fff;color:var(--ux-ink);
+  font:500 13px 'Outfit',sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.q-btn b{color:var(--ux-head)}
+.q-btn:hover{border-color:#0F5B5A;background:#EEF6F5}
+
+/* Requirements tab */
+.req-scan{padding:18px 16px;margin-bottom:14px;text-align:center}
+.req-scan[hidden]{display:none}
+.req-section-h{font-size:18px;margin:28px 0 10px;color:var(--ux-head)}
+#tab-requirements .grid-2{display:grid;gap:14px}
+.ux-clear{min-height:40px;padding:4px 12px;border:1px solid var(--ux-line);border-radius:6px;background:#fff;cursor:pointer;font-size:13px}
 .ux-sub{font-weight:700;font-size:13px;color:var(--ux-head);padding:4px 6px 0}
 @media (max-width:760px){.ux-split{grid-template-columns:1fr}}

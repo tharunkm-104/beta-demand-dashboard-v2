@@ -30,6 +30,11 @@ var PAL = {
 var CAT = [PAL.teal, PAL.gold, PAL.tealD, PAL.slate, PAL.tealL,
            PAL.goldL, PAL.plum, PAL.sage, PAL.clay, PAL.tealDD];
 
+/* German (CEFR) level: one ordered ramp, A1 light to C2 dark, used wherever a
+   level is shown. Plum keeps it clear of teal/gold, which other charts use for
+   series such as "StepStone vs BA".                                           */
+var CEFR_COL = { A1:'#E4D8E1', A2:'#C9B2C4', B1:'#AA8BA4', B2:'#8A6884', C1:'#6A4A64', C2:'#4A3046' };
+
 /* Sequential ramp for heatmaps: light neutral -> deep brand teal. */
 var SEQ = [[0,'#F7FBFB'],[0.25,'#D8ECEB'],[0.5,'#93CBCA'],[0.75,'#3D9291'],[1,'#0F5B5A']];
 

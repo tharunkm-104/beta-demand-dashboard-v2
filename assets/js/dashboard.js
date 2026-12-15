@@ -77,7 +77,18 @@ function computePartTime(){
 /* ======= BOOT ============================================================= */
 function qs(k){ return new URLSearchParams(location.search).get(k); }
 
+/* Boot waits for the viewer's role (assets/js/access.js) so that tabs and
+   tools the role may not see are gone before anything renders. */
 window.addEventListener('load', function(){
+  var ready = (typeof GATI_ACCESS !== 'undefined') ? GATI_ACCESS.ready : Promise.resolve('public');
+  ready.then(boot, boot);
+});
+function canSee(feature){
+  if (typeof GATI_ACCESS !== 'undefined') return GATI_ACCESS.can(feature);
+  return !/^(tab\.postings|diagnostics\.setup|badge\.internal)$/.test(feature);   /* no access layer: public */
+}
+
+function boot(){
   var id = qs('sector') || (typeof SECTORS!=='undefined' && SECTORS[0] && SECTORS[0].id) || 'healthcare';
   var sector = (typeof getSector==='function' && getSector(id)) || null;
   if (!sector){ showError({kind:'network', message:'No sector "'+id+'" is configured in sectors.js.'}, ''); return; }
@@ -97,7 +108,7 @@ window.addEventListener('load', function(){
   loadSectorData(sector.id)
     .then(function(built){ DATA = built; initDashboard(); })
     .catch(function(err){ showError(err, csvUrlFor(sector)); });
-});
+}
 
 function buildSwitcher(activeId){
   var sel = document.getElementById('hdr-switch');
@@ -113,8 +124,14 @@ function showError(err, url){
   var d = (err && err.diag) || {};
   url = url || d.url || '(unknown)';
   var title, body;
+  if (window.console) console.error('[dashboard] load failed', kind, url, err);
 
-  if (kind === 'http'){
+  if (!canSee('diagnostics.setup')){
+    /* public view: a plain message; the developer detail stays in the internal view and the console */
+    title = 'This dashboard could not be loaded';
+    body = '<p>The data for this sector is not available right now. Please try again in a few minutes. '+
+           'If the problem continues, contact the GATI team at <a href="mailto:info@gatifoundation.org">info@gatifoundation.org</a>.</p>';
+  } else if (kind === 'http'){
     title = 'CSV not found at that path (HTTP ' + (d.status || '404') + ')';
     body =
       '<p>The dashboard fetched <code>'+esc(url)+'</code> and the server returned '+
@@ -171,7 +188,21 @@ function initDashboard(){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.hidden = false; });
   fillDataBanner();
   renderAll();
-  renderExplorer();
+  attachRequirementsPrefetch();
+}
+
+/* checkbox value, or the default when the control is not on the page (e.g. a
+   view where filters.dataQuality is switched off in access.js) */
+function chk(id, dflt){ var el=document.getElementById(id); return el ? el.checked : dflt; }
+function setChk(id, v){ var el=document.getElementById(id); if (el) el.checked = !!v; }
+
+/* open a tab by its data-tab id (used by the question strip on Overview) */
+function goTab(id){
+  var b = document.querySelector('#tab-nav .tab-btn[data-tab="'+id+'"]');
+  if (!b) return;
+  showTab(id, b);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  b.focus({ preventScroll: true });
 }
 
 function populateFilters(){
@@ -181,9 +212,9 @@ function populateFilters(){
   var ic = document.getElementById('flt-isic');
   ic.innerHTML = '<option value="ALL">All Employer Types</option>' +
     DATA.lookup.isic.map(function(s){ return '<option value="'+esc(s)+'">'+esc(s)+'</option>'; }).join('');
-  document.getElementById('flt-genuine').checked = APP.filterGenuine;
-  var fc=document.getElementById('flt-clearcat'); if(fc) fc.checked = !!APP.filterClearCat;
-  var fo=document.getElementById('flt-clearocc'); if(fo) fo.checked = !!APP.filterClearOcc;
+  setChk('flt-genuine', APP.filterGenuine);
+  setChk('flt-clearcat', APP.filterClearCat);
+  setChk('flt-clearocc', APP.filterClearOcc);
 }
 
 function fillDataBanner(){
@@ -265,22 +296,20 @@ function resetFilters(){
   Object.keys(DEFAULT_FILTERS).forEach(function(k){ APP[k] = DEFAULT_FILTERS[k]; });
   document.getElementById('flt-state').value = 'ALL';
   document.getElementById('flt-isic').value  = 'ALL';
-  document.getElementById('flt-genuine').checked = true;
-  var fc = document.getElementById('flt-clearcat'); if (fc) fc.checked = true;
-  var fo = document.getElementById('flt-clearocc'); if (fo) fo.checked = true;
+  setChk('flt-genuine', true);
+  setChk('flt-clearcat', true);
+  setChk('flt-clearocc', true);
   var es = document.getElementById('exp-search'); if (es) es.value = '';
   EXP_SEARCH = '';
   applyFilters();
 }
 
 function applyFilters(){
-  APP.filterState   = document.getElementById('flt-state').value;
-  APP.filterIsic    = document.getElementById('flt-isic').value;
-  APP.filterGenuine  = document.getElementById('flt-genuine').checked;
-  var _fc = document.getElementById('flt-clearcat');
-  APP.filterClearCat = _fc ? _fc.checked : true;
-  var _fo = document.getElementById('flt-clearocc');
-  APP.filterClearOcc = _fo ? _fo.checked : true;
+  APP.filterState    = document.getElementById('flt-state').value;
+  APP.filterIsic     = document.getElementById('flt-isic').value;
+  APP.filterGenuine  = chk('flt-genuine',  DEFAULT_FILTERS.filterGenuine);
+  APP.filterClearCat = chk('flt-clearcat', DEFAULT_FILTERS.filterClearCat);
+  APP.filterClearOcc = chk('flt-clearocc', DEFAULT_FILTERS.filterClearOcc);
   EXP_PAGE = 0;
   updateResetBtn();
   renderAll();
@@ -303,24 +332,10 @@ function showTab(id, btn){
   if (id==='roles')      renderRoleTab(rows, APP.activeRole);
   if (id==='regional'){  renderStateBar(rows); renderStateTable(rows); initMap(); }
   if (id==='regional')   tierSectors(rows);
-  if (id==='explorer'){  renderExplorer(); tierTitles(rows); }
   if (id==='classify')   renderClassifications(rows);
-  if (id==='ba' && window.renderBAValidation) renderBAValidation();
-  if (id==='explorer' && window.buildExplorerFilters) buildExplorerFilters();
-
-  /* Run the heavy requirements extractor lazily - only when the user opens
-     a tab that needs it, and only once. This keeps the initial dashboard
-     load fast (previously it ran twice over the whole dataset at load). */
-  if (panel){
-    if (panel.getAttribute('data-needs-quals')==='1'){
-      panel.removeAttribute('data-needs-quals');
-      setTimeout(function(){ populateQualsExtract(panel); }, 30);
-    }
-    if (panel.getAttribute('data-needs-visa')==='1'){
-      panel.removeAttribute('data-needs-visa');
-      setTimeout(function(){ populateVisaExtract(panel); }, 30);
-    }
-  }
+  if (id==='requirements') renderRequirements(rows);
+  if (id==='insights' && window.renderInsights) renderInsights();
+  if (id==='postings' && canSee('tab.postings')){ buildExplorerFilters(); renderExplorer(); }
 }
 
 /* ======= RENDER ALL ======================================================= */
@@ -333,8 +348,9 @@ function renderAll(){
   if (APP.activeTab==='roles')      renderRoleTab(rows, APP.activeRole);
   if (APP.activeTab==='regional'){  renderStateBar(rows); renderStateTable(rows); }
   if (APP.activeTab==='regional')   tierSectors(rows);
-  if (APP.activeTab==='explorer'){  renderExplorer(); tierTitles(rows); }
   if (APP.activeTab==='classify')   renderClassifications(rows);
+  if (APP.activeTab==='requirements') renderRequirements(rows);
+  if (APP.activeTab==='postings' && canSee('tab.postings')) renderExplorer();
   tagClassifications();
 }
 
@@ -931,10 +947,34 @@ function renderIsicGuide(){
   el.innerHTML=html+'</tbody></table>';
 }
 
+/* ---- POSTINGS (internal view only) ------------------------------------------
+   The posting-level table, formerly the public "Data Explorer" tab. It renders
+   only when access.js allows 'tab.postings' (its section is removed otherwise). */
 function renderExplorer(){
-  /* The Data Explorer carries only the full posting-level table; the summary
-     views live in the Classifications tab. */
+  if (!canSee('tab.postings') || !document.getElementById('explorer-full')) return;
   renderFullTable();
+}
+
+/* Extra filters for the posting table: occupation, employer category, contract. */
+var EXP_F = { occ:'', cat:'', type:'' };
+function buildExplorerFilters(){
+  var anchor = document.getElementById('explorer-full');
+  if (!anchor || document.getElementById('exp-filters') || !DATA || !DATA.raw) return;
+  function uniq(a){ return Array.from(new Set(a.filter(Boolean))).sort(); }
+  function sel(key, label, vals){
+    var s = document.createElement('select'); s.setAttribute('aria-label', label);
+    s.innerHTML = '<option value="">'+esc(label)+'</option>' + vals.map(function(v){ return '<option>'+esc(v)+'</option>'; }).join('');
+    s.onchange = function(){ EXP_F[key] = s.value; EXP_PAGE = 0; renderFullTable(); };
+    return s;
+  }
+  var w = document.createElement('div'); w.className = 'ux-filters'; w.id = 'exp-filters';
+  w.appendChild(sel('occ', 'All occupations', uniq(DATA.lookup.isco4||[]).filter(function(x){ return x!=='Unclassified'; })));
+  w.appendChild(sel('cat', 'All employer categories', uniq(DATA.raw.empCat).filter(function(x){ return !/^not specified$/i.test(x); })));
+  w.appendChild(sel('type', 'Full time vs Part-time', uniq(DATA.lookup.empTypes||[])));
+  var reset = document.createElement('button'); reset.type = 'button'; reset.textContent = 'Clear filters'; reset.className = 'ux-clear';
+  reset.onclick = function(){ EXP_F.occ = EXP_F.cat = EXP_F.type = ''; w.querySelectorAll('select').forEach(function(s){ s.value = ''; }); EXP_PAGE = 0; renderFullTable(); };
+  w.appendChild(reset);
+  anchor.parentNode.insertBefore(w, anchor);
 }
 
 function renderSummaries(){
@@ -994,6 +1034,7 @@ function renderSectorSummary(){
 function explorerSearch(){ EXP_SEARCH=document.getElementById('exp-search').value.toLowerCase(); EXP_PAGE=0; updateResetBtn(); renderFullTable(); }
 
 function renderFullTable(){
+  if (!document.getElementById('explorer-full')) return;
   ensureIdx();
   var rows=getRows();
   var R=DATA.raw;
@@ -1010,7 +1051,7 @@ function renderFullTable(){
       empType:DATA.lookup.empTypes[r[5]]||''
     };
   });
-  if (window.EXP_F) decoded=decoded.filter(function(d){ return (!EXP_F.occ||d.occ===EXP_F.occ)&&(!EXP_F.cat||d.empCat===EXP_F.cat)&&(!EXP_F.type||d.empType===EXP_F.type)&&(!EXP_F.state||d.state===EXP_F.state); });
+  decoded=decoded.filter(function(d){ return (!EXP_F.occ||d.occ===EXP_F.occ)&&(!EXP_F.cat||d.empCat===EXP_F.cat)&&(!EXP_F.type||d.empType===EXP_F.type); });
   if(EXP_SEARCH){
     var q=EXP_SEARCH;
     decoded=decoded.filter(function(d){
@@ -1028,7 +1069,7 @@ function renderFullTable(){
     '<th style="min-width:30px">#</th><th style="min-width:200px">Job Title</th>'+
     '<th style="min-width:90px">Date Posted</th><th style="min-width:140px">Company</th>'+
     '<th style="min-width:130px">State</th><th style="min-width:160px">Occupation (ISCO-4)</th>'+
-    '<th style="min-width:170px">Occupation (ISCO-4)</th><th style="min-width:150px">'+catC()+'</th>'+
+    '<th style="min-width:170px">Occupation group (ISCO-3)</th><th style="min-width:150px">'+catC()+'</th>'+
     '<th style="min-width:120px">Listing Type</th><th style="min-width:130px">Full time vs Part-time</th>'+
     '<th style="min-width:80px">Salary</th><th style="min-width:80px">Work Type</th>'+
     '<th style="min-width:300px">Description</th><th style="min-width:220px">Requirements</th>'+
@@ -1113,6 +1154,7 @@ function renderClassSectors(rows){
 
 function renderClassNational(rows){
   renderSummaries();
+  tierTitles(rows);
   var total = rows.length;
 
   var c4 = {}, meta4 = {};
@@ -1797,112 +1839,209 @@ function pareto(id, ranked, total, title){
        rows: ranked.map(function(d,i){ return [i+1, d.label, d.count, d.share]; }) });
 }
 
-/* ======= STATIC (per-sector) TABS ======================================== */
+/* ======= PER-SECTOR CONTENT TABS (About & Methods) ======================== */
+/* sector.staticTabs in sectors.js lists narrative tabs loaded from /content.
+   Today that is About & Methods, shown as a button on the right of the tab bar. */
 function buildStaticTabs(){
-  var tabs=(APP.sector.staticTabs||[]);
-  if(!tabs.length) return;
+  var tabs=(APP.sector.staticTabs||[]).filter(function(t){ return canSee('tab.'+t.id); });
   var nav=document.getElementById('tab-nav');
   var mount=document.getElementById('static-tabs');
   tabs.forEach(function(t){
     var btn=document.createElement('button');
-    btn.className='tab-btn'; btn.textContent=t.label;
+    btn.className='tab-btn'+(t.id==='about'?' tab-about':'');
+    btn.type='button';
+    btn.setAttribute('data-tab', t.id);
+    btn.setAttribute('data-feature', 'tab.'+t.id);
+    btn.textContent=t.label;
     btn.onclick=function(){ showTab(t.id,btn); };
     nav.appendChild(btn);
 
     var sec=document.createElement('section');
     sec.id='tab-'+t.id; sec.className='tab-panel';
+    sec.setAttribute('data-feature', 'tab.'+t.id);
     sec.innerHTML='<div class="insight-box">Loading…</div>';
     mount.appendChild(sec);
 
     fetch(t.file).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
       .then(function(html){
         sec.innerHTML=html;
-        /* Populate sector glossary immediately (cheap), but DEFER the heavy
-           requirements extractor until the user actually opens the tab - running it at load froze the whole dashboard. Mark what's pending. */
+        if (typeof GATI_ACCESS!=='undefined') GATI_ACCESS.apply(sec);
         populateAboutSectors(sec);
-        if (sec.querySelector('#quals-extract')) sec.setAttribute('data-needs-quals','1');
-        if (sec.querySelector('#visa-extract'))  sec.setAttribute('data-needs-visa','1');
       })
-      .catch(function(){ sec.innerHTML='<div class="alert-box">Could not load <code>'+esc(t.file)+'</code>. If testing locally, serve over http.</div>'; });
+      .catch(function(){ sec.innerHTML='<div class="alert-box">This section could not be loaded. Please refresh the page.</div>'; });
+  });
+  loadQualsContent();
+}
+
+/* The sector's India-Germany qualification guide sits under Requirements >
+   Skills & Qualifications (sector.qualsContent in sectors.js). */
+function loadQualsContent(){
+  var host=document.getElementById('req-quals-content');
+  var file=APP.sector.qualsContent;
+  if(!host || !file) return;
+  fetch(file).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function(html){
+      host.innerHTML='<h2 class="req-section-h">Qualification pathways: India to Germany</h2>'+html;
+      if (typeof GATI_ACCESS!=='undefined') GATI_ACCESS.apply(host);
+    })
+    .catch(function(){ host.innerHTML=''; });
+}
+
+/* ======= REQUIREMENTS TAB ==================================================
+   Two lenses on what employers ask for, both read from posting text by REQX
+   (requirements-extractor.js):
+     • Skills & Qualifications - formal training, language, licences, experience
+     • Visa & Mobility Signals - work authorisation, citizenship, visa support,
+       recognition (Anerkennung) and Blue Card pathways
+   REQX tags every posting once (lazily, on first visit or on hover of the
+   tab); after that each filter change only re-counts the cached tags.        */
+var REQ_VIEW='skills';
+var SIGNAL_COL={ support:PAL.tealD, condition:PAL.gold, mention:PAL.slate };
+
+function showReqView(v, btn){
+  REQ_VIEW=v;
+  document.querySelectorAll('#req-sub-nav .sub-btn').forEach(function(b){ b.classList.remove('active'); });
+  if(btn) btn.classList.add('active');
+  ['skills','visa'].forEach(function(k){
+    var el=document.getElementById('rv-'+k); if(el) el.classList.toggle('active', k===v);
+  });
+  renderRequirements(getRows());
+}
+
+/* start the text scan early, when the pointer reaches the Requirements tab */
+function attachRequirementsPrefetch(){
+  var b=document.querySelector('#tab-nav .tab-btn[data-tab="requirements"]');
+  if(!b) return;
+  ['pointerenter','touchstart','focus'].forEach(function(ev){
+    b.addEventListener(ev, function(){ scanRequirements(null); }, { passive:true, once:true });
   });
 }
 
-/* Run the unified requirements extractor and render visa + job requirement
-   classifications for the top 10 ISCO-4 occupations into the Quals tab. */
-function populateQualsExtract(scope){
-  var host=(scope||document).querySelector('#quals-extract');
-  if(!host || !DATA || typeof REQX==='undefined') return;
+function scanRequirements(done){
+  if(!DATA || typeof REQX==='undefined') return;
   ensureIdx();
+  var bar=document.querySelector('#req-scan .ux-progress');
+  var lbl=document.getElementById('req-scan-lbl');
   REQX.run(DATA, ensureIdx, _rowToIdx,
-    function(pctDone){
-      var p=(scope||document).querySelector('#quals-extract-pct');
-      if(p) p.textContent=pctDone+'%';
-      if(window.uxProgress) uxProgress((scope||document).querySelector('#quals-extract'),pctDone);
+    function(p){
+      if(bar){ bar.setAttribute('aria-valuenow', p); bar.firstElementChild.style.width=p+'%'; }
+      if(lbl) lbl.textContent='Reading postings for requirements and visa signals… '+p+'%';
     },
-    function(res){
-      var out='';
-      res.top10.forEach(function(occ){
-        var a=res.agg[occ]; if(!a || !a.total) return;
-        function topTags(o,n){
-          return Object.keys(o).sort(function(x,y){ return o[y]-o[x]; }).slice(0,n)
-            .map(function(t){ return { t:t, n:o[t], p:+(o[t]/a.total*100).toFixed(1) }; });
-        }
-        var visa=topTags(a.visa,5), job=topTags(a.job,8);
-        out+='<div style="padding:12px 14px;border-top:1px solid #E4EEEE">'+
-          '<div style="font-weight:700;color:#0F5B5A;font-size:13px">'+esc(occ)+
-          ' <span style="color:#7A9C9C;font-weight:400">\u00b7 '+fmt(a.total)+' postings \u00b7 '+
-          (+(a.anyVisa/a.total*100).toFixed(1))+'% carry a visa / work-authorisation signal</span></div>';
-        if(visa.length){
-          out+='<div style="margin-top:6px;font-size:11px"><span style="font-weight:700;color:#C98A0B">Visa &amp; legal-status signals:</span> '+
-            visa.map(function(d){ return esc(d.t)+' <span style="color:#7A9C9C">('+d.p+'%)</span>'; }).join(' \u00b7 ')+'</div>';
-        }
-        out+='<div style="margin-top:4px;font-size:11px"><span style="font-weight:700;color:#1A7B7A">Job-specific requirements:</span> '+
-          (job.length? job.map(function(d){ return esc(d.t)+' <span style="color:#7A9C9C">('+d.p+'%)</span>'; }).join(' \u00b7 ') : '-')+
-          '</div></div>';
-      });
-      host.innerHTML=out || '<div style="padding:14px;color:#7A9C9C;font-size:12px">No classified postings in the dataset.</div>';
+    function(){
+      var s=document.getElementById('req-scan'); if(s) s.hidden=true;
+      if(done) done();
     });
 }
 
-/* Dedicated Visa & Work-Authorization tab: same extractor, visa dimension only,
-   surfaced prominently with a share bar per occupation. */
-function populateVisaExtract(scope){
-  var host=(scope||document).querySelector('#visa-extract');
-  if(!host || !DATA || typeof REQX==='undefined') return;
+function renderRequirements(rows){
+  if(!DATA || typeof REQX==='undefined') return;
+  if(!DATA._reqx){
+    var s=document.getElementById('req-scan'); if(s) s.hidden=false;
+    scanRequirements(function(){ if(APP.activeTab==='requirements') renderRequirements(getRows()); });
+    return;
+  }
   ensureIdx();
-  REQX.run(DATA, ensureIdx, _rowToIdx,
-    function(pctDone){
-      var p=(scope||document).querySelector('#visa-extract-pct');
-      if(p) p.textContent=pctDone+'%';
-      if(window.uxProgress) uxProgress((scope||document).querySelector('#visa-extract'),pctDone);
-    },
-    function(res){
-      var out='<table class="data-tbl"><thead><tr>'+
-        '<th>Occupation (ISCO-4)</th><th style="text-align:right">Postings</th>'+
-        '<th style="width:180px">Visa / work-authorization signal</th>'+
-        '<th>Signals stated by employers (share of the occupation)</th></tr></thead><tbody>';
-      res.top10.forEach(function(occ){
-        var a=res.agg[occ]; if(!a || !a.total) return;
-        var vpct=+(a.anyVisa/a.total*100).toFixed(1);
-        var visa=Object.keys(a.visa).sort(function(x,y){ return a.visa[y]-a.visa[x]; }).slice(0,6)
-          .map(function(t){ return { t:t, n:a.visa[t], p:+(a.visa[t]/a.total*100).toFixed(1) }; });
-        var barW=Math.max(2, Math.min(100, vpct));
-        out+='<tr><td><b>'+esc(occ)+'</b></td>'+
-          '<td class="cnt" style="text-align:right">'+fmt(a.total)+'</td>'+
-          '<td><div style="display:flex;align-items:center;gap:7px">'+
-            '<div style="flex:1;height:8px;border-radius:5px;background:#EAF1F1;overflow:hidden">'+
-              '<div style="height:100%;width:'+barW+'%;background:linear-gradient(90deg,#C98A0B,#D4940A)"></div></div>'+
-            '<span style="font-weight:700;color:#C98A0B;font-size:11px;min-width:38px;text-align:right">'+vpct+'%</span></div></td>'+
-          '<td style="font-size:11px">'+
-            (visa.length? visa.map(function(d){ return esc(d.t)+' <span style="color:#7A9C9C">('+d.p+'%)</span>'; }).join(' \u00b7 ')
-                        : '<span style="color:#7A9C9C">No visa or work-authorization signal detected in this occupation\u2019s postings.</span>')+
-          '</td></tr>';
-      });
-      out+='</tbody></table>';
-      out+='<div style="padding:12px 14px;font-size:11px;color:#7A9C9C;border-top:1px solid #E4EEEE">'+
-        'A low signal share is expected and meaningful: German employers rarely spell out visa sponsorship in job ads even where demand is acute, which is precisely the recruitment-infrastructure gap GATI works to close. Counts reflect postings passing the current header filters.</div>';
-      host.innerHTML=out;
-    });
+  var A=REQX.aggregate(DATA, rows, _rowToIdx);
+  if(REQ_VIEW==='visa') renderVisaView(A); else renderSkillsView(A);
+}
+
+function topOf(o, n, total){
+  return Object.keys(o).sort(function(a,b){ return o[b]-o[a]; }).slice(0,n)
+    .map(function(k){ return { t:k, n:o[k], p: total ? +(o[k]/total*100).toFixed(1) : 0 }; });
+}
+function tagList(arr){
+  return arr.length ? arr.map(function(d){ return esc(d.t)+' <span class="soft">('+d.p+'%)</span>'; }).join(' · ')
+                    : '<span class="soft">None detected</span>';
+}
+
+function renderSkillsView(A){
+  var a=A.all, T=a.total, jb=a.jobBase;
+  var de=jb['German language skills']||0;
+  var exp=jb['Professional experience required']||0;
+  var rec=a.recognition;
+  kpi('req-k1', pct(de,T)+'%', 'Ask for German', fmt(de)+' postings; '+fmt(a.cefrAny||0)+' of them name a CEFR level');
+  kpi('req-k2', pct(a.formal,T)+'%', 'Ask for Formal Training', 'Completed vocational training, a degree or a chamber (IHK) qualification');
+  kpi('req-k3', pct(exp,T)+'%', 'Ask for Experience', fmt(exp)+' postings ask for professional experience');
+  kpi('req-k4', pct(rec,T)+'%', 'Mention Recognition', fmt(rec)+' postings mention recognition (Anerkennung) of qualifications');
+
+  var items=Object.keys(jb).map(function(k){ return { label:k, count:jb[k] }; })
+    .sort(function(x,y){ return y.count-x.count; }).slice(0,12);
+  hBar('req-skills-chart', items, { total:T, color:PAL.teal, wrap:34, ofWhat:'postings',
+       title:'Most-requested requirements' });
+
+  var LV=['A1','A2','B1','B2','C1','C2'];
+  var lvItems=LV.filter(function(l){ return a.cefr[l]; }).map(function(l,i){
+    return { label:'German '+l, count:a.cefr[l], color:CEFR_COL[l] };
+  });
+  hBar('req-cefr-chart', lvItems, { total:T, wrap:20, ofWhat:'postings', title:'German level asked for' });
+
+  var h='<table class="data-tbl"><thead><tr><th>Occupation (ISCO-4)</th><th style="text-align:right">Postings</th>'+
+        '<th>Requirements stated most often (share of the occupation’s postings)</th></tr></thead><tbody>';
+  A.topOcc.forEach(function(o){
+    var x=A.occ[o];
+    h+='<tr><td><b>'+esc(o)+'</b></td><td class="cnt" style="text-align:right">'+fmt(x.total)+'</td>'+
+       '<td style="font-size:12px">'+tagList(topOf(x.job, 7, x.total))+'</td></tr>';
+  });
+  document.getElementById('req-occ-table').innerHTML = A.topOcc.length ? h+'</tbody></table>'
+    : '<p class="chart-empty">There is no data for this selection.</p>';
+}
+
+function renderVisaView(A){
+  var a=A.all, T=a.total;
+  kpi('visa-k1', pct(a.anyVisa,T)+'%', 'Any Visa or Work-Permit Signal', fmt(a.anyVisa)+' of '+fmt(T)+' postings mention visa, permit, citizenship or work rights');
+  kpi('visa-k2', pct(a.support,T)+'%', 'Offer Visa or Relocation Support', fmt(a.support)+' postings offer help with visa, permits or the move');
+  kpi('visa-k3', pct(a.condition,T)+'%', 'Set an Eligibility Condition', 'For example EU citizenship, an existing work permit or unrestricted access');
+  kpi('visa-k4', pct(a.recognition,T)+'%', 'Mention Recognition', 'Recognition (Anerkennung) of qualifications obtained abroad');
+
+  var kinds=['support','condition','mention'];
+  var leg=document.getElementById('visa-leg');
+  if(leg) leg.innerHTML=kinds.map(function(k){ return '<span><i style="background:'+SIGNAL_COL[k]+'"></i>'+esc(REQX.KIND_LABEL[k])+'</span>'; }).join('');
+  var items=Object.keys(a.mob).map(function(k){
+    return { label:k, count:a.mob[k], color:SIGNAL_COL[REQX.kindOf(k)]||PAL.slate };
+  });
+  hBar('visa-signal-chart', items, { total:T, wrap:34, ofWhat:'postings', title:'Visa and mobility signals' });
+
+  var h='<table class="data-tbl"><thead><tr><th>Occupation (ISCO-4)</th><th style="text-align:right">Postings</th>'+
+        '<th style="width:190px">Any visa or work-permit signal</th><th>Signals stated (share of the occupation’s postings)</th></tr></thead><tbody>';
+  A.topOcc.forEach(function(o){
+    var x=A.occ[o], vp=x.total? +(x.anyVisa/x.total*100).toFixed(1) : 0;
+    h+='<tr><td><b>'+esc(o)+'</b></td><td class="cnt" style="text-align:right">'+fmt(x.total)+'</td>'+
+       '<td>'+shareBar(vp)+'</td><td style="font-size:12px">'+tagList(topOf(x.mob, 6, x.total))+'</td></tr>';
+  });
+  document.getElementById('visa-occ-table').innerHTML = A.topOcc.length ? h+'</tbody></table>'
+    : '<p class="chart-empty">There is no data for this selection.</p>';
+
+  var MIN=30;
+  var st=Object.keys(A.state).filter(function(s){ return A.state[s].total>=MIN; }).map(function(s){
+    var x=A.state[s];   /* pathway = support offered, recognition or Blue Card, counted once per posting */
+    return { label:s, count:x.pathway, total:x.total, share: x.total? x.pathway/x.total*100 : 0 };
+  }).sort(function(p,q){ return q.share-p.share; });
+  var el=document.getElementById('visa-state-chart');
+  if(!st.length){ el.innerHTML='<p class="chart-empty">No state has at least '+MIN+' postings in this selection.</p>'; return; }
+  var s2=st.slice().reverse();
+  el.style.height=Math.max(220, s2.length*30+60)+'px';
+  var mx=Math.max.apply(null, s2.map(function(d){ return d.share; }).concat([1]));
+  drawChart('visa-state-chart', [{
+    type:'bar', orientation:'h', y:s2.map(function(d){ return d.label; }), x:s2.map(function(d){ return +d.share.toFixed(1); }),
+    marker:{ color:SIGNAL_COL.support }, text:s2.map(function(d){ return d.share.toFixed(1)+'%'; }),
+    textposition:'outside', textfont:{ size:10, color:PAL.mid }, cliponaxis:false,
+    customdata:s2.map(function(d){ return [d.label, d.count, d.total]; }),
+    hovertemplate:'<b>%{customdata[0]}</b><br>%{customdata[1]:,} of %{customdata[2]:,} postings (%{x:.1f}%)<extra></extra>'
+  }], {
+    xaxis:axV({ showticklabels:false, range:[0, mx*1.25] }),
+    yaxis:axC({ tickfont:{ size:10, color:PAL.mid } }),
+    margin:{ l:8, r:40, t:10, b:8 }
+  }, { title:'Share of postings offering a pathway or support, by state',
+       cols:['State','Postings','Postings with a pathway or support','Share (%)'],
+       rows:st.map(function(d){ return [d.label, d.total, d.count, +d.share.toFixed(1)]; }) });
+}
+
+/* share of the current selection carrying any visa signal, for the AI assistant */
+function visaSignalPct(){
+  if(!DATA || !DATA._reqx || typeof REQX==='undefined') return null;
+  ensureIdx();
+  var A=REQX.aggregate(DATA, getRows(), _rowToIdx);
+  return A && A.all.total ? +(A.all.anyVisa/A.all.total*100).toFixed(1) : null;
 }
 
 /* Fill the About & Methods sector glossary straight from the loaded dataset:
@@ -1930,7 +2069,7 @@ function populateAboutSectors(scope){
 
 /* Sub-tab switcher used by injected Qualifications content (onclick="showQualsRole(...)"). */
 function showQualsRole(code, btn){
-  var scope=document.getElementById('tab-quals'); if(!scope) return;
+  var scope=document.getElementById('req-quals-content'); if(!scope) return;
   scope.querySelectorAll('.sub-btn').forEach(function(b){ b.classList.remove('active'); });
   scope.querySelectorAll('.sub-panel').forEach(function(p){ p.classList.remove('active'); });
   if(btn) btn.classList.add('active');
