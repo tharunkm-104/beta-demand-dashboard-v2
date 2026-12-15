@@ -62,7 +62,11 @@ const SECTORS = [
     tagline: "Skilled building trades & site labour",
     scope: "ISCO 71 · 72 · 74 · 93", accent: "#2D9B9A",
     source: "StepStone Germany", kpiNoun: "Construction",
-    staticTabs: [],
+    catColumn: "Employer_Category", catLabel: "Employer Sector", catLabelPlural: "Employer Sectors",
+    staticTabs: [
+      { id: "about", label: "About & Methods",        file: "content/construction-about.html" }
+    ],
+    qualsContent: "content/construction-quals.html",   /* India-Germany qualification guide, shown under Requirements */
     icon: "M3 21h18M6 21V9l6-4 6 4v12M9 21v-6h6v6"
   },
   {

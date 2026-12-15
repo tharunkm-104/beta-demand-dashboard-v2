@@ -1,0 +1,36 @@
+
+<div class="insight-box" style="margin-bottom:16px">
+  <b>What this dashboard covers.</b> Job postings scraped from StepStone Germany for the construction and building-trades labour market: electricians, plumbing and heating (SHK) fitters, air-conditioning and refrigeration mechanics, carpenters, painters, machinery mechanics, site and construction managers, and building caretakers. Every posting is classified to the ISCO-08 standard at the 3-digit and 4-digit level, geocoded to a federal state, and mapped to its employer sector from the dataset's Employer_Category column. All charts in the other tabs respond to the header filters.
+</div>
+
+<div class="grid-2">
+  <div class="card card-t">
+    <div class="card-head">Construction Role Categories (ISCO-08)</div>
+    <div>
+      <div class="gloss-block"><span class="gloss-code">7411</span><span class="gloss-name">Building and Related Electricians</span><div class="gloss-desc">Installation electricians (Elektroniker für Energie- und Gebäudetechnik). One of the largest and most persistent skilled-trade shortages in Germany, driven by the energy transition (heat pumps, solar, grid work).</div></div>
+      <div class="gloss-block"><span class="gloss-code">7126</span><span class="gloss-name">Plumbers and Pipe Fitters</span><div class="gloss-desc">Sanitary, heating and air-conditioning fitters (Anlagenmechaniker SHK). Demand rises with the heating-system replacement required by the Buildings Energy Act.</div></div>
+      <div class="gloss-block"><span class="gloss-code">7127</span><span class="gloss-name">Air Conditioning and Refrigeration Mechanics</span><div class="gloss-desc">Refrigeration and heat-pump technicians (Mechatroniker für Kältetechnik). A small trade with very high demand per trained worker.</div></div>
+      <div class="gloss-block"><span class="gloss-code">7233</span><span class="gloss-name">Agricultural and Industrial Machinery Mechanics</span><div class="gloss-desc">Construction-plant and machinery mechatronics technicians (Land- und Baumaschinenmechatroniker) who keep excavators, cranes and site equipment running.</div></div>
+      <div class="gloss-block"><span class="gloss-code">7115</span><span class="gloss-name">Carpenters and Joiners</span><div class="gloss-desc">Structural carpenters (Zimmerer) and joiners (Tischler), including timber-frame and modular construction.</div></div>
+      <div class="gloss-block"><span class="gloss-code">1323</span><span class="gloss-name">Construction Managers</span><div class="gloss-desc">Site and project managers (Bauleiter), usually holding a Meister, Techniker or engineering degree.</div></div>
+    </div>
+  </div>
+  <div>
+    <div class="card card-g" style="margin-bottom:14px">
+      <div class="card-head">Employer Sectors (ISIC Rev.4, from Employer_Category)</div>
+      <div class="card-sub">Computed live from the currently loaded dataset: the leading values of the Employer_Category column with ISIC-2 codes and descriptions where the classified sheet provides them.</div>
+      <div id="about-sector-gloss"><div class="gloss-desc" style="padding:10px 14px">Loading sector list from the data…</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="card card-b" style="margin-top:14px">
+  <div class="card-head">Methods &amp; Caveats</div>
+  <div style="font-size:12px;line-height:1.9;padding:0 14px 14px;color:#334">
+    <b>Source.</b> StepStone.de listings for the construction and building-trades scope. StepStone skews toward formal and larger employers; small craft businesses (Handwerksbetriebe) that recruit through local networks or the Handwerkskammer job boards are under-represented.<br>
+    <b>Classification.</b> Machine classification to ISCO-08; ISCO-4 names follow the official ILO unit-group titles. A large share of scraped postings, roughly one in three, could not be assigned a confident ISCO-4 code and is excluded from classified counts: the header shows classified volume.<br>
+    <b>Employer sectors.</b> Taken directly from the dataset's <i>Employer_Category</i> column at the ISIC Rev.4 2-digit division level. "Specialized construction activities" (ISIC 43: electrical, plumbing, finishing trades) is the dominant employer group.<br>
+    <b>Job titles.</b> Shown after cleaning: (m/w/d)-style markers and trailing city names removed, common German role words translated. Some German proper nouns remain.<br>
+    <b>Counts.</b> Figures count postings, not vacancies or hires; one posting can represent several openings.
+  </div>
+</div>
