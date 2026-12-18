@@ -42,13 +42,15 @@ const SECTORS = [
     kpiNoun: "Clinical Healthcare",
     catColumn: "Employer_Category", catLabel: "Employer Sector", catLabelPlural: "Employer Sectors",     // used in KPI/alert copy
     /* Optional narrative tabs loaded from /content at runtime. Remove to hide. */
+    /* Tabs loaded from /content (sector-specific or shared). Their place in the
+       tab bar is fixed by the slots in dashboard.html; who sees them is set in
+       assets/js/access.js (validation and requirements are internal view only). */
     staticTabs: [
-      { id: "about", label: "About & Methods", file: "content/healthcare-ba-about.html" },
-      { id: "indicators", label: "BA Indicators", file: "content/healthcare-ba-indicators.html" },
-      { id: "visa", label: "Visa & Language", file: "content/ba-visa-language.html" },
-      { id: "skills", label: "Skills", file: "content/skills.html" },
-      { id: "validation", label: "Validation", file: "content/validation.html" }
+      { id: "skills",       label: "Skills & Requirements", file: "content/skills.html" },
+      { id: "validation",   label: "Validation",            file: "content/validation.html" },
+      { id: "requirements", label: "Requirements",          file: "content/healthcare-quals.html" }
     ],
+    classesContent: "content/healthcare-classes.html",   /* Data notes > Classifications */
     icon: "M12 21s-6.7-4.35-9.2-8.06C1 10.24 1.9 6.5 5.2 5.6 7.3 5 9.3 6 12 8.7c2.7-2.7 4.7-3.7 6.8-3.1 3.3.9 4.2 4.64 2.4 7.34C18.7 16.65 12 21 12 21z"
   },
   {
@@ -58,13 +60,15 @@ const SECTORS = [
     scopeIsco: [14, 51, 91, 94, 4224],   /* 4224 hotel receptionists, named in the PRD */
     source: "Bundesagentur f\u00fcr Arbeit \u00b7 Jobb\u00f6rse", weekWindow: 26, kpiNoun: "Hospitality",
     catColumn: "Employer_Category", catLabel: "Employer Sector", catLabelPlural: "Employer Sectors",
+    /* Tabs loaded from /content (sector-specific or shared). Their place in the
+       tab bar is fixed by the slots in dashboard.html; who sees them is set in
+       assets/js/access.js (validation and requirements are internal view only). */
     staticTabs: [
-      { id: "about", label: "About & Methods", file: "content/hospitality-ba-about.html" },
-      { id: "indicators", label: "BA Indicators", file: "content/hospitality-ba-indicators.html" },
-      { id: "visa", label: "Visa & Language", file: "content/ba-visa-language.html" },
-      { id: "skills", label: "Skills", file: "content/skills.html" },
-      { id: "validation", label: "Validation", file: "content/validation.html" }
+      { id: "skills",       label: "Skills & Requirements", file: "content/skills.html" },
+      { id: "validation",   label: "Validation",            file: "content/validation.html" },
+      { id: "requirements", label: "Requirements",          file: "content/hospitality-quals.html" }
     ],
+    classesContent: "content/hospitality-classes.html",   /* Data notes > Classifications */
     icon: "M4 3h16v2H4zm2 4h12l-1 13H7L6 7zm4 3v7m4-7v7"
   },
   {
@@ -73,13 +77,15 @@ const SECTORS = [
     scope: "ISCO 71 · 72 · 74 · 93", accent: "#2D9B9A",
     source: "Bundesagentur f\u00fcr Arbeit \u00b7 Jobb\u00f6rse", weekWindow: 26, kpiNoun: "Construction",
     scopeIsco: [71, 72, 74, 93],
+    /* Tabs loaded from /content (sector-specific or shared). Their place in the
+       tab bar is fixed by the slots in dashboard.html; who sees them is set in
+       assets/js/access.js (validation and requirements are internal view only). */
     staticTabs: [
-      { id: "about", label: "About & Methods", file: "content/construction-ba-about.html" },
-      { id: "indicators", label: "BA Indicators", file: "content/construction-ba-indicators.html" },
-      { id: "visa", label: "Visa & Language", file: "content/ba-visa-language.html" },
-      { id: "skills", label: "Skills", file: "content/skills.html" },
-      { id: "validation", label: "Validation", file: "content/validation.html" }
+      { id: "skills",       label: "Skills & Requirements", file: "content/skills.html" },
+      { id: "validation",   label: "Validation",            file: "content/validation.html" },
+      { id: "requirements", label: "Requirements",          file: "content/construction-quals.html" }
     ],
+    classesContent: "content/construction-classes.html",   /* Data notes > Classifications */
     icon: "M3 21h18M6 21V9l6-4 6 4v12M9 21v-6h6v6"
   },
   {
@@ -89,13 +95,15 @@ const SECTORS = [
     scopeIsco: [83, 93, 43],
     source: "Bundesagentur f\u00fcr Arbeit \u00b7 Jobb\u00f6rse", weekWindow: 26, kpiNoun: "Logistics",
     catColumn: "Employer_Category", catLabel: "Employer Sector", catLabelPlural: "Employer Sectors",
+    /* Tabs loaded from /content (sector-specific or shared). Their place in the
+       tab bar is fixed by the slots in dashboard.html; who sees them is set in
+       assets/js/access.js (validation and requirements are internal view only). */
     staticTabs: [
-      { id: "about", label: "About & Methods", file: "content/logistics-ba-about.html" },
-      { id: "indicators", label: "BA Indicators", file: "content/logistics-ba-indicators.html" },
-      { id: "visa", label: "Visa & Language", file: "content/ba-visa-language.html" },
-      { id: "skills", label: "Skills", file: "content/skills.html" },
-      { id: "validation", label: "Validation", file: "content/validation.html" }
+      { id: "skills",       label: "Skills & Requirements", file: "content/skills.html" },
+      { id: "validation",   label: "Validation",            file: "content/validation.html" },
+      { id: "requirements", label: "Requirements",          file: "content/logistics-quals.html" }
     ],
+    classesContent: "content/logistics-classes.html",   /* Data notes > Classifications */
     icon: "M3 7h11v8H3zM14 10h4l3 3v2h-7zM7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z"
   }
 ];

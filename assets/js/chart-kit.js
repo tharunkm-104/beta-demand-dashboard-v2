@@ -19,7 +19,7 @@
    series stay distinguishable, including for the most common form of colour
    blindness, and so no chart mixes an off-brand hue.                          */
 var PAL = {
-  ink:'#0F2E2E', mid:'#3D6060', soft:'#7A9C9C', line:'#DCE9E9', grid:'#EDF4F4',
+  ink:'#0F2E2E', mid:'#3D6060', soft:'#4E6B68', line:'#DCE9E9', grid:'#EDF4F4',
   teal:'#1A7B7A', tealD:'#0F5B5A', tealDD:'#0A3E3D', tealL:'#5FB3B2', tealLL:'#A9D6D5',
   gold:'#C98A0B', goldL:'#E5B04A', goldD:'#8F6207',
   slate:'#5B7C8D', plum:'#7D5A76', sage:'#6E8F6B', clay:'#B5714E',
@@ -30,6 +30,11 @@ var PAL = {
 var CAT = [PAL.teal, PAL.gold, PAL.tealD, PAL.slate, PAL.tealL,
            PAL.goldL, PAL.plum, PAL.sage, PAL.clay, PAL.tealDD];
 
+/* German (CEFR) level: one ordered ramp, A1 light to C2 dark, used wherever a
+   level is shown. Plum keeps it clear of teal/gold, which other charts use for
+   other series.                                           */
+var CEFR_COL = { A1:'#E4D8E1', A2:'#C9B2C4', B1:'#AA8BA4', B2:'#8A6884', C1:'#6A4A64', C2:'#4A3046' };
+
 /* Sequential ramp for heatmaps: light neutral -> deep brand teal. */
 var SEQ = [[0,'#F7FBFB'],[0.25,'#D8ECEB'],[0.5,'#93CBCA'],[0.75,'#3D9291'],[1,'#0F5B5A']];
 
@@ -38,7 +43,7 @@ var plotCfg = { displayModeBar:false, responsive:true };
 var plotBase = {
   paper_bgcolor:'rgba(0,0,0,0)',
   plot_bgcolor:'rgba(0,0,0,0)',
-  font:{ family:"'Outfit',sans-serif", color:PAL.mid, size:11 },
+  font:{ family:"'Outfit',sans-serif", color:PAL.mid, size:12 },
   margin:{ l:8, r:8, t:10, b:8 },
   hoverlabel:{ bgcolor:'#111827', bordercolor:'#111827', align:'left', namelength:-1,
                font:{ family:"'Outfit',sans-serif", size:13.5, color:'#FFFFFF' } },
@@ -49,11 +54,11 @@ var plotBase = {
 /* Axis presets - used everywhere so gridlines/ticks never drift chart to chart. */
 function axV(extra){   /* value axis (numbers) */
   return Object.assign({ showgrid:true, gridcolor:PAL.grid, zeroline:false,
-    tickfont:{size:10, color:PAL.soft}, fixedrange:true }, extra||{});
+    tickfont:{size:11, color:PAL.soft}, fixedrange:true }, extra||{});
 }
 function axC(extra){   /* category axis (labels) */
   return Object.assign({ showgrid:false, automargin:true,
-    tickfont:{size:11, color:'#2A3535'}, fixedrange:true }, extra||{});
+    tickfont:{size:12, color:'#2A3535'}, fixedrange:true }, extra||{});
 }
 
 /* ---- labels --------------------------------------------------------------
@@ -134,11 +139,12 @@ function linesFromPoint(pt){
     if (cd.length > 2) lines.push(Number(cd[2]).toLocaleString() + ' postings' +
                                   (cd.length > 3 ? ' \u00b7 ' + cd[3] + '%' : ''));
   } else {
-    var lab = stripTags(String(pt.orientation === 'h' ? pt.y : pt.x));
-    var val = pt.orientation === 'h' ? pt.x : (pt.z != null ? pt.z : pt.y);
+    var hz = ((pt.data && pt.data.orientation) || pt.orientation) === 'h';
+    var lab = stripTags(String(hz ? pt.y : pt.x));
+    var val = hz ? pt.x : (pt.z != null ? pt.z : pt.y);
     if (pt.data && pt.data.name) lines.push(pt.data.name);
     lines.push(lab);
-    if (val != null && val !== lab) lines.push(Number(val).toLocaleString());
+    if (val != null && val !== lab) lines.push(isNaN(Number(val)) ? String(val) : Number(val).toLocaleString());
   }
   return lines.filter(Boolean);
 }

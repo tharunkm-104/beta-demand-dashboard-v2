@@ -1,6 +1,6 @@
 /* ============================================================================
    BA extras: the Validation tab's comparisons with official BA statistics and
-   the Visa & Language tab. Every view is built from the sector's counted
+   the visa and language signals (drawn as charts on the Insights tab). Every view is built from the sector's counted
    postings (DATA.rows, after the publication rules), so the filters at the top
    of the page do not change them. Official figures come from
    data/official/ba-official-2025.json (scripts/build-official.py).
@@ -90,7 +90,7 @@ function baRenderScore(host, off){
   function major(map){ var t = 0; Object.keys(map).forEach(function(k){ t += map[k]; });
     return Object.keys(map).filter(function(k){ return map[k] / t >= 0.01; }); }
   var dims = [
-    { what: 'Occupations (ISCO-08, 4 digits)', vs: 'Registered vacancies, June 2026, for the occupations listed on BA Indicators',
+    { what: 'Occupations (ISCO-08, 4 digits)', vs: 'Registered vacancies, June 2026, for the sector\u2019s largest occupations',
       m: baMatch(isco4, stockN, Object.keys(stockN)) },
     { what: 'Occupation groups (KldB 2010, 3 digits)', vs: 'Approvals for non-EU workers, 2025',
       m: baMatch(kldb3, apK, major(kldb3)) },

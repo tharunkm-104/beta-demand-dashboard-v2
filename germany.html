@@ -22,6 +22,7 @@
       <nav class="site-nav">
         <a href="https://gatifoundation.org/" target="_blank" rel="noopener">About GATI</a>
         <a href="https://gatifoundation.org/resource-center" target="_blank" rel="noopener">Resource Center</a>
+        <span id="admin-slot" class="admin-slot"></span>
       </nav>
     </div>
   </header>
@@ -33,14 +34,12 @@
         <p class="eyebrow">Global Skills Mobility · Germany corridor</p>
         <h1 class="hero__title">Where Germany is hiring, sector by sector.</h1>
         <p class="hero__lede">
-          Every job posting open on the Bundesagentur f&uuml;r Arbeit (BA) Jobb&ouml;rse, coded from
-          the BA occupation (KldB 2010) to ISCO-08 and mapped to German states. Built to the
-          same structure as the StepStone dashboards so the two sources can be compared
-          sector by sector.
+          Every job posting open on the Bundesagentur f&uuml;r Arbeit (BA) Jobb&ouml;rse, mapped to German states.
+          Pick a sector to see what is in demand, where, and what it takes to get hired.
         </p>
         <div class="hero__meta">
           <span class="chip">BA Jobb&ouml;rse</span>
-          <span class="chip">ISCO-08 classified</span>
+          <span class="chip">International Standards Classification</span>
           <span class="chip chip--gold">Research · Design · Catalyse</span>
         </div>
       </div>
@@ -75,7 +74,7 @@
         <p class="muted">
           GATI analysis of every job posting open on the Bundesagentur f&uuml;r Arbeit (BA) Jobb&ouml;rse
           when the data was collected (20 November 2026). Each posting is coded from the BA occupation
-          (KldB 2010) to ISCO-08 and each employer to an industry (ISIC Rev.4). The figures show what
+          to an international occupation standard and each employer to an international industry standard. The figures show what
           employers advertised: they are postings, not vacancies filled or hires, and they do not update
           in real time. Sectors with fewer than 50,000 counted postings are shown as indicative. Each
           dashboard states its exact dates, counts, exclusions and limitations in its Data notes.
@@ -106,14 +105,15 @@
     </div>
     <div class="gati-foot__base">
       <span>&copy; GATI Foundation. Incubated by The Convergence Foundation.</span>
-      <span>Data: Bundesagentur f&uuml;r Arbeit (Jobb&ouml;rse and Statistik) &middot; Classified to ISCO-08 (ILO) and ISIC Rev.4 (UN)</span>
+      <span>Data: Bundesagentur f&uuml;r Arbeit (Jobb&ouml;rse and Statistik) &middot; Classified to international standards</span>
     </div>
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
   <script src="assets/js/sectors.js?v=20261215-4"></script>
   <script src="assets/js/landing.js?v=20261215-4"></script>
-  <script src="assets/js/overview.js?v=20261215-4"></script>
+  <script src="assets/js/overview.js?v=20261218"></script>
+  <script src="assets/js/admin-button.js?v=20261218"></script>
 
 <!-- Back-to-top button -->
 <style>

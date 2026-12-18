@@ -77,7 +77,17 @@ function computePartTime(){
 /* ======= BOOT ============================================================= */
 function qs(k){ return new URLSearchParams(location.search).get(k); }
 
+/* Boot waits for the viewer's role (assets/js/access.js) so that tabs and
+   tools the role may not see are gone before anything renders. */
 window.addEventListener('load', function(){
+  var ready = (typeof GATI_ACCESS !== 'undefined') ? GATI_ACCESS.ready : Promise.resolve('public');
+  ready.then(boot, boot);
+});
+function canSee(feature){
+  if (typeof GATI_ACCESS !== 'undefined') return GATI_ACCESS.can(feature);
+  return !/^(tab\.(validation|explorer|requirements)|notes\.methods|badge\.internal)$/.test(feature);   /* no access layer: public */
+}
+function boot(){
   var id = qs('sector') || (typeof SECTORS!=='undefined' && SECTORS[0] && SECTORS[0].id) || 'healthcare';
   var sector = (typeof getSector==='function' && getSector(id)) || null;
   if (!sector){ showError({kind:'network', message:'No sector "'+id+'" is configured in sectors.js.'}, ''); return; }
@@ -87,7 +97,7 @@ window.addEventListener('load', function(){
   /* header + switcher + footer chrome */
   document.getElementById('hdr-t1').textContent = sector.label + ' Demand Intelligence';
   document.getElementById('hdr-t2').textContent =
-    (APP.region ? APP.region.label : 'Germany') + ' · ' + (sector.source || 'StepStone Germany');
+    (APP.region ? APP.region.label : 'Germany') + ' · ' + (sector.source || 'Bundesagentur f\u00fcr Arbeit');
   document.getElementById('map-head').textContent = sector.label + ' Job Postings Across ' + (APP.region? APP.region.label : 'Germany');
   document.getElementById('foot-sector').textContent = sector.label;
   applyCatTerms();
@@ -97,7 +107,7 @@ window.addEventListener('load', function(){
   loadSectorData(sector.id)
     .then(function(built){ DATA = built; initDashboard(); })
     .catch(function(err){ showError(err, csvUrlFor(sector)); });
-});
+}
 
 function buildSwitcher(activeId){
   var sel = document.getElementById('hdr-switch');
@@ -156,6 +166,9 @@ function initDashboard(){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.hidden = false; });
   fillDataBanner();
   renderAll();
+  var h = (location.hash || '').slice(1);
+  var hb = h && document.querySelector('#tab-nav .tab-btn[data-tab="'+h+'"]');
+  if (hb) showTab(h, hb);
 }
 
 function populateFilters(){
@@ -192,10 +205,10 @@ function toggleDataNote(force){
 var MIN_VALID_POSTINGS = 50000;
 var EXPERIMENTAL_TIP = 'Detected by keyword rules in the posting text. Accuracy has not yet been measured against a hand-labelled sample of postings.';
 
+var MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 function fullDate(d){
   if (!d) return '-';
-  var M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  d = new Date(d); return d.getDate()+' '+M[d.getMonth()]+' '+d.getFullYear();
+  d = new Date(d); return d.getDate()+' '+MONTHS_LONG[d.getMonth()]+' '+d.getFullYear();
 }
 
 function renderDataNote(){
@@ -206,7 +219,7 @@ function renderDataNote(){
   var adv = m.advertiser || {}, advTot = Object.keys(adv).reduce(function(t,k){ return t+adv[k]; }, 0);
   var agency = (adv['Recruitment agency']||0) + (adv['Job aggregator or intermediary']||0);
   var scopeTxt = (m.scopeIsco||[]).join(', ');
-  var src = s.source || 'StepStone Germany';
+  var src = s.source || 'Bundesagentur f\u00fcr Arbeit';
   var filt = [APP.filterState==='ALL' ? 'all states' : APP.filterState,
               APP.filterIsic==='ALL' ? 'all employer sectors' : APP.filterIsic].join(', ');
   var excl = [];
@@ -243,12 +256,66 @@ function renderDataNote(){
         (lv.subMajor ? ', '+pct(lv.subMajor,lvTot)+'% to a 2-digit sub-major group only' : '')+
         ' and '+pct(lv.none,lvTot)+'% have no code.</li>' : '') +
       '<li><b>Chart notes.</b> Click the <button type="button" class="info-btn info-demo info-all" title="Open every note on this tab" aria-label="Open every note on this tab">i</button> next to a chart title to read how the chart is built. Clicking this one opens every note on the current tab.</li>' +
-      '<li><button type="button" class="info-btn info-exp info-demo info-all" title="Open every note on this tab" aria-label="Open every note on this tab">i</button> <b>Experimental.</b> Charts with an amber mark (Visa &amp; Language) show signals that GATI\u2019s BA pipeline read from the full text of a sample of postings. Their accuracy is being measured against a hand-labelled sample.</li>' +
+      '<li><button type="button" class="info-btn info-exp info-demo info-all" title="Open every note on this tab" aria-label="Open every note on this tab">i</button> <b>Experimental.</b> Charts with an amber mark (Skills &amp; Requirements, Insights) show signals that GATI\u2019s BA pipeline read from the full text of a sample of postings. Their accuracy is being measured against a hand-labelled sample.</li>' +
       '<li><b>Needs repeat collection.</b> This is one collection, made on '+esc(fullDate(m.collectedOn))+'. Four views need the data collected again on a schedule: a fixed 90-day window, monthly republication, growth in sectors and occupations between rounds (fast-moving demand), and how long postings stay open or are reposted. They will be added once at least two more rounds have been collected.</li>' +
       (advTot ? '<li><b>Recruitment agencies.</b> '+pct(agency,advTot)+'% of counted postings were placed by recruitment agencies or job aggregators. '+
         'In Germany, temporary agency work is generally closed to new workers from outside the EU (the legal position is being confirmed), '+
         'and agency postings may give the agency\u2019s office rather than the workplace.</li>' : '') +
-    '</ul></div></div>';
+    '</ul></div></div>' +
+    dnMoreHtml();
+  dnMoreWire(el);
+}
+
+/* ---- Data notes: Classifications (everyone) and Methods (internal view) ----
+   Folded under two buttons at the foot of the Data notes panel. The panel is
+   redrawn on every filter change, so which fold is open is remembered here. */
+var DN_OPEN = '', DN_CLASSES = {};
+function dnMoreHtml(){
+  var btn = function(k, lbl, feat){
+    if (feat && !canSee(feat)) return '';
+    return '<button type="button" class="dn-btn'+(DN_OPEN===k?' on':'')+'" data-dn="'+k+'" aria-expanded="'+(DN_OPEN===k)+'">'+lbl+'</button>';
+  };
+  return '<div class="dn-more">' + btn('classes', 'Classifications') + btn('methods', 'Methods', 'notes.methods') + '</div>' +
+    '<div class="dn-fold" id="dn-classes"'+(DN_OPEN==='classes'?'':' hidden')+'>' + dnClassesHtml() + '</div>' +
+    (canSee('notes.methods') ? '<div class="dn-fold" id="dn-methods"'+(DN_OPEN==='methods'?'':' hidden')+'>' + dnMethodsHtml() + '</div>' : '');
+}
+function dnClassesHtml(){
+  var s = APP.sector, scope = scopeNames(s.scopeIsco);
+  var roles = DN_CLASSES[s.id];
+  return '<p class="dn-lead">Each posting is classified twice, to international standards: its <b>occupation</b> to ISCO-08 (International Standard Classification of Occupations, ILO) '+
+      'and its <b>employer</b> to ISIC Rev.4 (International Standard Industrial Classification, UN). This sector counts ISCO groups '+esc(scope)+'.</p>' +
+    '<div class="dn-cols"><div><div class="dn-h">Main occupations (ISCO-08)</div>' +
+      (roles == null ? '<div class="gloss-desc">Loading&hellip;</div>' : roles) + '</div>' +
+    '<div><div class="dn-h">Largest employer sectors (ISIC Rev.4)</div><div id="about-sector-gloss"></div></div></div>';
+}
+function dnMethodsHtml(){
+  var m = DATA.meta;
+  return '<ul class="dn-list">' +
+    '<li><b>Source.</b> BA Jobsuche interface, collected on '+esc(fullDate(m.collectedOn))+' in query slices that add up to each occupational field. About 3% of listed postings sit behind the interface&rsquo;s 10,000-result limit and were not retrieved.</li>' +
+    '<li><b>Occupation.</b> The BA occupation (KldB 2010) is converted to ISCO-08 with the official BA crosswalk. No AI step is involved.</li>' +
+    '<li><b>Employer sector.</b> BA agency flags first, then employer-name rules, the BA industry filter and the employer&rsquo;s other postings. Low-confidence results are left out.</li>' +
+    '<li><b>Dates.</b> BA postings stay listed until filled, so first-publication dates reach back years. The weekly chart covers the last '+(m.weekWindow||26)+' weeks; older postings still count in every total.</li>' +
+    '<li><b>Text signals.</b> Skills, visa and language signals come from the full text of a random sample of postings, so they rest on that sample.</li>' +
+    '<li><b>Publication.</b> The public files carry no posting text, employer names or links. Job and employer IDs are one-way hashes.</li>' +
+  '</ul>';
+}
+function dnMoreWire(el){
+  el.querySelectorAll('.dn-btn').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k = b.getAttribute('data-dn');
+      DN_OPEN = DN_OPEN === k ? '' : k;
+      el.querySelectorAll('.dn-btn').forEach(function(x){ var on = x.getAttribute('data-dn') === DN_OPEN; x.classList.toggle('on', on); x.setAttribute('aria-expanded', on); });
+      el.querySelectorAll('.dn-fold').forEach(function(f){ f.hidden = f.id !== 'dn-' + DN_OPEN; });
+    });
+  });
+  populateAboutSectors(el);
+  var s = APP.sector;
+  if (DN_CLASSES[s.id] == null && s.classesContent && !dnMoreWire.busy){
+    dnMoreWire.busy = true;
+    fetch(s.classesContent).then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function(h){ DN_CLASSES[s.id] = h; }, function(){ DN_CLASSES[s.id] = ''; })
+      .then(function(){ dnMoreWire.busy = false; renderDataNote(); });
+  }
 }
 
 /* ---- chart notes ------------------------------------------------------------
@@ -384,7 +451,7 @@ function scopeNames(codes){
   return parts.length > 1 ? parts.slice(0,-1).join(', ')+' and '+parts[parts.length-1] : (parts[0]||'');
 }
 
-/* Figures quoted in the narrative tabs (About & Methods) are computed from the
+/* Figures quoted in the narrative tabs (Validation) are computed from the
    loaded data rather than typed in, so they cannot drift from the files.
    <span data-stat="..."> placeholders are filled here.                     */
 function fillStats(scope){
@@ -403,7 +470,7 @@ function fillStats(scope){
     'eures-sector': ({ healthcare: 'Human health and social work activities', hospitality: 'Accommodation and food service activities',
                        construction: 'Construction', logistics: 'Transportation and storage' })[APP.sector.id] || 'the matching sector',
     'scope-names': scopeNames(APP.sector.scopeIsco),
-    'source': APP.sector.source || 'StepStone Germany',
+    'source': APP.sector.source || 'Bundesagentur f\u00fcr Arbeit',
     'posted-from': fullDate(m.firstPosted), 'posted-to': fullDate(m.lastPosted), 'collected': fullDate(m.collectedOn),
     'shown': fmt(tot), 'onsite-pct': pct(onsite,tot)+'%', 'visa-pct': pct(visa,tot)+'%', 'nurse-pct': pct(nurse,tot)+'%'
   };
@@ -417,8 +484,8 @@ function snapshotTimeline(m){
   var DAY = 864e5;
   var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function d0(d){ var x = new Date(d); x.setHours(0,0,0,0); return x.getTime(); }
-  function day(t){ var d = new Date(t); return MON[d.getMonth()] + ' ' + d.getDate(); }
-  function full(t){ var d = new Date(t); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
+  function day(t){ var d = new Date(t); return d.getDate() + ' ' + MONTHS_LONG[d.getMonth()]; }
+  function full(t){ return fullDate(t); }
   var a = d0(m.firstPosted), b = d0(m.lastPosted), c = d0(m.collectedOn || m.lastPosted), now = d0(Date.now());
   if (now < c) now = c;
   var span = Math.max(now - a, DAY);
@@ -490,13 +557,8 @@ function showTab(id, btn){
   if (panel) panel.classList.add('active');
   if (btn) btn.classList.add('active');
   APP.activeTab = id;
-  var rows = getRows();
-  if (id==='roles')      renderRoleTab(rows, APP.activeRole);
-  if (id==='regional'){  renderStateBar(rows); renderStateTable(rows); initMap(); }
-  if (id==='regional')   tierSectors(rows);
-  if (id==='explorer')   tierTitles(rows);
-  if (id==='classify')   renderClassifications(rows);
-  if (id==='skills' && typeof renderSkills==='function') renderSkills();
+  try { history.replaceState(null, '', '#'+id); } catch(e){}
+  renderActive(getRows());
 
   /* Run the heavy requirements extractor lazily - only when the user opens
      a tab that needs it, and only once. This keeps the initial dashboard
@@ -519,21 +581,45 @@ function showTab(id, btn){
 }
 
 /* ======= RENDER ALL ======================================================= */
+/* Only the visible tab is drawn. A chart drawn while its tab is hidden gets no
+   width, which is why charts used to stay blank after a filter change until
+   the page was reloaded. Each tab is redrawn when it is opened. */
 function renderAll(){
   var rows = getRows();
   document.getElementById('filter-count').textContent = fmt(rows.length) + ' postings';
   renderDataNote();
   document.querySelectorAll('.tab-panel[data-has-stats]').forEach(function(p){ fillStats(p); });
-  updateKPIs(rows); renderAlert(rows);
-  renderTop10(rows); renderCrossTab(rows);
-  renderTrend(rows); renderIsicBar(rows); renderAdvertiser(rows); renderOverviewRegions(rows);
-  if (APP.activeTab==='roles')      renderRoleTab(rows, APP.activeRole);
-  if (APP.activeTab==='regional'){  renderStateBar(rows); renderStateTable(rows); }
-  if (APP.activeTab==='regional')   tierSectors(rows);
-  if (APP.activeTab==='explorer')   tierTitles(rows);
-  if (APP.activeTab==='classify')   renderClassifications(rows);
-  if (APP.activeTab==='skills' && typeof renderSkills==='function') renderSkills();
+  renderActive(rows);
+}
+function renderActive(rows){
+  var id = APP.activeTab || 'overview';
+  if (id==='overview'){
+    updateKPIs(rows); renderAlert(rows);
+    renderTop10(rows); renderCrossTab(rows);
+    renderTrend(rows); renderIsicBar(rows); renderAdvertiser(rows); renderOverviewRegions(rows);
+  }
+  if (id==='roles')      renderRoleTab(rows, APP.activeRole);
+  if (id==='regional'){  renderStateBar(rows); renderStateTable(rows); initMap(); tierSectors(rows); }
+  if (id==='classify'){  renderClassifications(rows); tierTitles(rows); }
+  if (id==='skills' && typeof renderSkills==='function') renderSkills();
+  if (id==='insights' && typeof renderInsights==='function') renderInsights(rows);
+  if (id==='explorer' && canSee('tab.explorer')) renderExplorer();
   tagClassifications();
+  /* a chart drawn before its card had its final width: fit it now */
+  setTimeout(function(){
+    var p = document.getElementById('tab-'+id); if (!p || !window.Plotly) return;
+    p.querySelectorAll('.js-plotly-plot').forEach(function(g){ if (g.offsetParent) try { Plotly.Plots.resize(g); } catch(e){} });
+  }, 60);
+}
+
+/* open a tab by its data-tab id (the question shortcuts on Overview) */
+function goTab(id, sub){
+  var b = document.querySelector('#tab-nav .tab-btn[data-tab="'+id+'"]');
+  if (!b) return;
+  showTab(id, b);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  b.focus({ preventScroll: true });
+  if (sub) setTimeout(function(){ var t = document.getElementById(sub); if (t) t.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120);
 }
 
 /* ---- classification used by each chart, shown under its subtitle -------- */
@@ -609,7 +695,7 @@ function updateKPIs(rows){
   kpi('kpi-total', fmt(total), APP.sector.label+' Postings', 'Approx. '+fmt(Math.round(perWkBase/Math.max(wk,1)))+' new postings per week');
   kpi('kpi-lead', pct(leadN,total)+'%', (lead? lead.name : 'Lead'), fmt(leadN)+' postings, the largest ISCO-4 occupation');
   kpi('kpi-parttime', pct(pt,total)+'%', 'Open to Part-time', 'Accept flexible or part-time arrangements');
-  kpi('kpi-geo', top3p+'%', 'Demand in Top 3 States', 'Led by '+topSt+': geographic concentration of demand');
+  kpi('kpi-geo', top3p+'%', 'Demand in Top 3 States', top3.map(function(e){ return e[0]+' '+pct(e[1],total)+'%'; }).join(' \u00b7 '));
 }
 
 /* ============================================================================
@@ -661,14 +747,14 @@ function hBar(id, items, opts){
     marker:{ color: opts.color || s.map(function(d){ return d.color || PAL.teal; }),
              line:{ width:0 } },
     text: s.map(function(d,i){ return asPct ? vals[i] + '%' : fmt(d.count); }),
-    textposition:'outside', textfont:{ size:10, color:PAL.mid }, cliponaxis:false,
+    textposition:'outside', textfont:{ size:12, color:PAL.mid }, cliponaxis:false,
     hovertemplate:'<b>%{customdata[0]}</b><br>' +
                   '%{customdata[1]:,} postings<br>' +
                   '%{customdata[2]:.1f}% of ' + (opts.ofWhat || 'postings') +
                   '<extra></extra>'
   }], {
     xaxis: axV({ showticklabels:false, range:[0, maxV * 1.18] }),
-    yaxis: axC({ tickfont:{ size: opts.tick || 10, color:PAL.mid } }),
+    yaxis: axC({ tickfont:{ size: opts.tick || 12, color:PAL.ink } }),
     bargap: s.length <= 3 ? 0.62 : (s.length <= 5 ? 0.5 : (s.length <= 8 ? 0.38 : 0.28)),
     margin:{ l:8, r: opts.rightPad || 56, t:10, b:8 }
   }, {
@@ -687,7 +773,7 @@ function renderAlert(rows){
   var tr = topKeyOf(ic)||'N/A', te = topKeyOf(isicc)||'N/A';
   var el=document.getElementById('ov-alert');
   if(el) el.innerHTML='<b>Key finding:</b> Germany\'s '+esc(APP.sector.label.toLowerCase())+
-    ' sector posted <b>'+fmt(total)+' job postings</b> over the '+esc(DATA.meta.dateRange||'collection')+' window. '+
+    ' sector had <b>'+fmt(total)+' job postings</b> open on '+esc(fullDate(DATA.meta.collectedOn))+'. '+
     'Most-advertised occupation: <b>'+esc(tr)+'</b>. Largest hiring sector: <b>'+esc(te)+'</b>.';
 }
 function topKeyOf(o){ var b=null,n=-1; for(var k in o) if(o[k]>n){n=o[k];b=k;} return b; }
@@ -739,8 +825,10 @@ function renderAdvertiser(rows){
 function renderOverviewRegions(rows){
   var total=rows.length, c={};
   rows.forEach(function(r){ if(r[0]>=0){ var st=DATA.lookup.states[r[0]]; c[st]=(c[st]||0)+1; } });
-  var ranked=rankOf(c,total).slice(0,10);
-  pareto('ov-region-pareto', ranked, total, 'Regions ranked by posting volume');
+  /* horizontal bars: state names stay readable in a half-width card */
+  var items=Object.keys(c).map(function(k){ return { label:k, count:c[k] }; })
+    .sort(function(x,y){ return y.count-x.count; }).slice(0,10);
+  hBar('ov-region-pareto', items, { total:total, color:PAL.tealD, wrap:30, ofWhat:'postings', title:'States with the most postings' });
 }
 
 /* ======= CROSS-TAB ======================================================== */
@@ -961,8 +1049,8 @@ function renderMap(){
           '<div style="font-family:Outfit,sans-serif;min-width:210px">'+
           '<div style="font-size:14px;font-weight:700;color:#0F5B5A;border-bottom:2px solid #D4940A;padding-bottom:5px;margin-bottom:8px">'+esc(en)+'</div>'+
           '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="color:#3D6060">Postings</span><b style="color:#1A7B7A;font-size:15px">'+d.hc.toLocaleString('en-US')+'</b></div>'+
-          '<div style="font-size:9px;font-weight:700;color:#7A9C9C;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Top Roles</div>'+rh+
-          '<div style="font-size:9px;font-weight:700;color:#7A9C9C;text-transform:uppercase;margin:8px 0 3px">Top '+catC()+'</div>'+
+          '<div style="font-size:12px;font-weight:700;color:#4E6B68;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Top Roles</div>'+rh+
+          '<div style="font-size:12px;font-weight:700;color:#4E6B68;text-transform:uppercase;margin:8px 0 3px">Top '+catC()+'</div>'+
           '<div style="color:#D4940A;font-weight:600">'+esc(d.topEmp)+'</div></div>',
           {sticky:false,direction:'auto'});
         layer.on('mouseover',function(){ this.setStyle({weight:3,color:'#D4940A',fillOpacity:0.95}); });
@@ -982,8 +1070,8 @@ function renderMap(){
   }).addTo(APP.leafletMap);
   var leg=L.control({position:'bottomright'});
   leg.onAdd=function(){ var d=L.DomUtil.create('div');
-    d.style.cssText='background:white;padding:10px 14px;border-radius:8px;font-family:Outfit,sans-serif;font-size:11px;border:1px solid #D4E5E5;box-shadow:0 2px 8px rgba(15,46,46,.1)';
-    d.innerHTML='<b style="color:#0F2E2E">Postings</b><br><div style="display:flex;align-items:center;gap:6px;margin-top:6px"><div style="width:80px;height:12px;background:linear-gradient(to right,#E5F2F2,#0F5B5A);border-radius:2px"></div></div><div style="display:flex;justify-content:space-between;width:80px;font-size:9px;color:#7A9C9C;margin-top:2px"><span>Low</span><span>High</span></div>';
+    d.style.cssText='background:white;padding:10px 14px;border-radius:8px;font-family:Outfit,sans-serif;font-size:12px;border:1px solid #D4E5E5;box-shadow:0 2px 8px rgba(15,46,46,.1)';
+    d.innerHTML='<b style="color:#0F2E2E">Postings</b><br><div style="display:flex;align-items:center;gap:6px;margin-top:6px"><div style="width:80px;height:12px;background:linear-gradient(to right,#E5F2F2,#0F5B5A);border-radius:2px"></div></div><div style="display:flex;justify-content:space-between;width:80px;font-size:12px;color:#4E6B68;margin-top:2px"><span>Low</span><span>High</span></div>';
     return d; };
   leg.addTo(APP.leafletMap);
   var el=document.getElementById('geo-insight');
@@ -1090,7 +1178,7 @@ function renderIsicGuide(){
     var code=(DATA.isicCodeByName&&DATA.isicCodeByName[name])||'';   /* internal lookup only, never displayed */
     var desc=(code&&ISIC_GUIDE[String(code)])||'-';
     html+='<tr><td><b>'+esc(name)+'</b></td>'+
-      '<td class="cnt">'+fmt(c[name])+'</td><td style="font-size:11px;color:#3A4A4A">'+esc(desc)+'</td></tr>';
+      '<td class="cnt">'+fmt(c[name])+'</td><td style="font-size:12px;color:#3A4A4A">'+esc(desc)+'</td></tr>';
   });
   el.innerHTML=html+'</tbody></table>';
 }
@@ -1301,7 +1389,7 @@ function renderRegionProfile(){
     .sort(function(a,b){return b.count-a.count;});
 
   if(!total){
-    var msg='<p style="padding:12px;color:#7A9C9C;font-size:11px">No postings for '+esc(st)+' under the current filters.</p>';
+    var msg='<p style="padding:12px;color:#4E6B68;font-size:12px">No postings for '+esc(st)+' under the current filters.</p>';
     document.getElementById('cls-rp-isco4').innerHTML=msg;
     return;
   }
@@ -1841,15 +1929,19 @@ function pareto(id, ranked, total, title){
 
 /* ======= STATIC (per-sector) TABS ======================================== */
 function buildStaticTabs(){
-  var tabs=(APP.sector.staticTabs||[]);
-  if(!tabs.length) return;
+  var tabs=(APP.sector.staticTabs||[]).filter(function(t){ return canSee('tab.'+t.id); });
   var nav=document.getElementById('tab-nav');
   var mount=document.getElementById('static-tabs');
   tabs.forEach(function(t){
-    var btn=document.createElement('button');
-    btn.className='tab-btn'; btn.textContent=t.label;
+    /* the tab bar may already hold a slot for this tab (it fixes the order) */
+    var btn=nav.querySelector('.tab-btn[data-tab="'+t.id+'"]');
+    if(!btn){
+      btn=document.createElement('button');
+      btn.className='tab-btn'; btn.setAttribute('data-tab', t.id);
+      nav.insertBefore(btn, document.getElementById('dn-toggle'));
+    }
+    btn.type='button'; btn.textContent=t.label; btn.hidden=false;
     btn.onclick=function(){ showTab(t.id,btn); };
-    nav.insertBefore(btn, document.getElementById('dn-toggle'));
 
     var sec=document.createElement('section');
     sec.id='tab-'+t.id; sec.className='tab-panel';
@@ -1859,6 +1951,7 @@ function buildStaticTabs(){
     fetch(t.file).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
       .then(function(html){
         sec.innerHTML=html;
+        if (typeof GATI_ACCESS!=='undefined') GATI_ACCESS.apply(sec);
         markUnvalidated(sec);
         if (sec.querySelector('[data-stat]')){ sec.setAttribute('data-has-stats','1'); fillStats(sec); }
         /* Populate sector glossary immediately (cheap), but DEFER the heavy
@@ -1870,7 +1963,11 @@ function buildStaticTabs(){
         /* the tab may have been opened before its content arrived: run its loaders now */
         if (sec.classList.contains('active')) showTab(t.id, btn);
       })
-      .catch(function(){ sec.innerHTML='<div class="alert-box">Could not load <code>'+esc(t.file)+'</code>. If testing locally, serve over http.</div>'; });
+      .catch(function(){ sec.innerHTML='<div class="alert-box">This section could not be loaded. Please refresh the page.</div>'; });
+  });
+  /* slots whose tab this viewer may not see, or this sector does not have */
+  nav.querySelectorAll('.tab-btn[data-slot]').forEach(function(b){
+    if (!tabs.some(function(t){ return t.id===b.getAttribute('data-tab'); })) b.remove();
   });
 }
 
@@ -1896,17 +1993,17 @@ function populateQualsExtract(scope){
         var visa=topTags(a.visa,5), job=topTags(a.job,8);
         out+='<div style="padding:12px 14px;border-top:1px solid #E4EEEE">'+
           '<div style="font-weight:700;color:#0F5B5A;font-size:13px">'+esc(occ)+
-          ' <span style="color:#7A9C9C;font-weight:400">\u00b7 '+fmt(a.total)+' postings \u00b7 '+
+          ' <span style="color:#4E6B68;font-weight:400">\u00b7 '+fmt(a.total)+' postings \u00b7 '+
           (+(a.anyVisa/a.total*100).toFixed(1))+'% carry a visa / work-authorisation signal</span></div>';
         if(visa.length){
-          out+='<div style="margin-top:6px;font-size:11px"><span style="font-weight:700;color:#C98A0B">Visa &amp; legal-status signals:</span> '+
-            visa.map(function(d){ return esc(d.t)+' <span style="color:#7A9C9C">('+d.p+'%)</span>'; }).join(' \u00b7 ')+'</div>';
+          out+='<div style="margin-top:6px;font-size:12px"><span style="font-weight:700;color:#C98A0B">Visa &amp; legal-status signals:</span> '+
+            visa.map(function(d){ return esc(d.t)+' <span style="color:#4E6B68">('+d.p+'%)</span>'; }).join(' \u00b7 ')+'</div>';
         }
-        out+='<div style="margin-top:4px;font-size:11px"><span style="font-weight:700;color:#1A7B7A">Job-specific requirements:</span> '+
-          (job.length? job.map(function(d){ return esc(d.t)+' <span style="color:#7A9C9C">('+d.p+'%)</span>'; }).join(' \u00b7 ') : '-')+
+        out+='<div style="margin-top:4px;font-size:12px"><span style="font-weight:700;color:#1A7B7A">Job-specific requirements:</span> '+
+          (job.length? job.map(function(d){ return esc(d.t)+' <span style="color:#4E6B68">('+d.p+'%)</span>'; }).join(' \u00b7 ') : '-')+
           '</div></div>';
       });
-      host.innerHTML=out || '<div style="padding:14px;color:#7A9C9C;font-size:12px">No classified postings in the dataset.</div>';
+      host.innerHTML=out || '<div style="padding:14px;color:#4E6B68;font-size:12px">No classified postings in the dataset.</div>';
     });
 }
 
@@ -1937,20 +2034,20 @@ function populateVisaExtract(scope){
           '<td><div style="display:flex;align-items:center;gap:7px">'+
             '<div style="flex:1;height:8px;border-radius:5px;background:#EAF1F1;overflow:hidden">'+
               '<div style="height:100%;width:'+barW+'%;background:linear-gradient(90deg,#C98A0B,#D4940A)"></div></div>'+
-            '<span style="font-weight:700;color:#C98A0B;font-size:11px;min-width:38px;text-align:right">'+vpct+'%</span></div></td>'+
-          '<td style="font-size:11px">'+
-            (visa.length? visa.map(function(d){ return esc(d.t)+' <span style="color:#7A9C9C">('+d.p+'%)</span>'; }).join(' \u00b7 ')
-                        : '<span style="color:#7A9C9C">No visa or work-authorization signal detected in this occupation\u2019s postings.</span>')+
+            '<span style="font-weight:700;color:#C98A0B;font-size:12px;min-width:38px;text-align:right">'+vpct+'%</span></div></td>'+
+          '<td style="font-size:12px">'+
+            (visa.length? visa.map(function(d){ return esc(d.t)+' <span style="color:#4E6B68">('+d.p+'%)</span>'; }).join(' \u00b7 ')
+                        : '<span style="color:#4E6B68">No visa or work-authorization signal detected in this occupation\u2019s postings.</span>')+
           '</td></tr>';
       });
       out+='</tbody></table>';
-      out+='<div style="padding:12px 14px;font-size:11px;color:#7A9C9C;border-top:1px solid #E4EEEE">'+
+      out+='<div style="padding:12px 14px;font-size:12px;color:#4E6B68;border-top:1px solid #E4EEEE">'+
         'A low signal share is expected and meaningful: German employers rarely spell out visa sponsorship in job ads even where demand is acute, which is precisely the recruitment-infrastructure gap GATI works to close. Counts reflect postings passing the current header filters.</div>';
       host.innerHTML=out;
     });
 }
 
-/* Fill the About & Methods sector glossary straight from the loaded dataset:
+/* Fill the Data notes > Classifications sector glossary straight from the loaded dataset:
    sector names from Employer_Category, ISIC-2 codes where present, counts,
    and the reference-guide description for each. Nothing is hardcoded. */
 function populateAboutSectors(scope){
@@ -1966,7 +2063,7 @@ function populateAboutSectors(scope){
     var desc=(code&&typeof ISIC_GUIDE!=='undefined'&&ISIC_GUIDE[String(code)])||'';
     out+='<div class="gloss-block">'+
       (code?'<span class="gloss-code gloss-gold">'+esc(String(code))+'</span>':'')+
-      '<span class="gloss-name">'+esc(name)+' <span style="color:#7A9C9C;font-weight:400">\u00b7 '+fmt(c[name])+' postings</span></span>'+
+      '<span class="gloss-name">'+esc(name)+' <span style="color:#4E6B68;font-weight:400">\u00b7 '+fmt(c[name])+' postings</span></span>'+
       (desc?'<div class="gloss-desc">'+esc(desc)+'</div>':'')+
     '</div>';
   });
@@ -1975,7 +2072,7 @@ function populateAboutSectors(scope){
 
 /* Sub-tab switcher used by injected Qualifications content (onclick="showQualsRole(...)"). */
 function showQualsRole(code, btn){
-  var scope=document.getElementById('tab-quals'); if(!scope) return;
+  var scope=document.getElementById('tab-requirements'); if(!scope) return;
   scope.querySelectorAll('.sub-btn').forEach(function(b){ b.classList.remove('active'); });
   scope.querySelectorAll('.sub-panel').forEach(function(p){ p.classList.remove('active'); });
   if(btn) btn.classList.add('active');

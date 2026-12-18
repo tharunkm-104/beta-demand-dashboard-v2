@@ -100,3 +100,13 @@
 .ov-bar i { display: block; height: 100%; }
 .ov-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
 @media (max-width: 860px) { .ov-kpis { grid-template-columns: 1fr 1fr; } .ov-grid { grid-template-columns: 1fr; } }
+
+/* Admin button, top right (assets/js/admin-button.js) */
+.site-nav { align-items: center; }
+.admin-slot { display: inline-flex; }
+.admin-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--line, #D4E5E5); background: #fff; color: var(--ink, #12302E); font: 600 13px Outfit, sans-serif;
+  text-decoration: none; cursor: pointer; white-space: nowrap; }
+.admin-btn:hover { border-color: var(--teal, #1A7B7A); color: var(--teal, #1A7B7A); }
+.admin-btn.is-in { background: #0A3E3D; border-color: #0A3E3D; color: #fff; }
+.admin-btn.is-in:hover { background: #0F5B5A; color: #fff; }

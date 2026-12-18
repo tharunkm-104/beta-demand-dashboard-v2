@@ -48,7 +48,14 @@
        inside quoted fields, so a row only ends at a newline that falls OUTSIDE
        an open quote. (Naive newline counting over-counts massively here.) */
     (function (sec) {
-      function tidyDate(d){ return String(d).replace(/\s*00:00:00\s*$/, "").trim().replace(/^"|"$/g, ""); }
+      function tidyDate(d){
+        /* "2026-07-18" -> "18 July 2026" */
+        var t = String(d).replace(/\s*00:00:00\s*$/, "").trim().replace(/^"|"$/g, "");
+        var m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return t;
+        var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+        return parseInt(m[3], 10) + " " + MONTHS[parseInt(m[2], 10) - 1] + " " + m[1];
+      }
 
       function paint(n, dMin, dMax){
         var el = document.getElementById("stat-" + sec.id);
@@ -122,7 +129,7 @@
         var el = document.getElementById("stat-" + sec.id);
         if(!el) return;
         el.classList.remove("is-loading");
-        el.innerHTML = '<span class="stat-unit" style="color:#7A9C9C">Open to view details</span>';
+        el.innerHTML = '<span class="stat-unit" style="color:#4E6B68">Open to view details</span>';
       }
       var killTimer = setTimeout(paintUnknown, 5000);
 

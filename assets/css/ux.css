@@ -1,0 +1,125 @@
+/* ============================================================================
+   UX layer, loaded after dashboard.css.
+   - One type scale and one text colour system, everywhere (no small, pale text):
+     body text 13px #12302E, supporting text 12.5px #34504D, never below 12px.
+   - WCAG 2.1 AA targets: contrast >= 4.5:1, visible focus, 44px tab targets,
+     reduced motion. Numbers use tabular figures so columns line up.
+   - Compact layout ("bento" grid): related charts share a row, card size
+     follows information weight, notes stay folded behind the "i".
+   ============================================================================ */
+:root{--ux-ink:#12302E;--ux-soft:#34504D;--ux-head:#08403F;--ux-link:#0B5654;--ux-line:#6B8A87;--ux-card:#D4E5E5}
+
+/* ---- type: one family, one scale, one colour system ----------------------- */
+body{font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ux-ink);font-size:13px}
+.kpi-body,.data-tbl td,.data-tbl th,.card-body,.alert-box,.gloss-name,.sk-crow,.sk-cblock h4{color:var(--ux-ink)}
+.card-sub,.kpi-sub,.gloss-desc,.db-snap-note,.db-tl-labels,.db-snap-age,.ux-src,.stat-range,.sk-scope,.sk-kpi small,.sk-legend,
+.sk-tbl small,.sk-empty,.val-links,.dn-lead,.ba-sub{color:var(--ux-soft)!important}
+.card-sub,.gloss-desc,.kpi-sub,.sk-kpi small,.val-links,.ba-sub,.insight-box,.note-box,.alert-box,.dn-side,.dn-facts,.data-note{font-size:12.5px!important;line-height:1.6}
+.data-tbl,.data-tbl td,.data-tbl th{font-size:13px!important}
+td,th,.db-tl-labels,.ux-src{font-size:max(12px,.8rem)!important}
+.card-head{color:var(--ux-head)!important;font-size:15px!important;font-weight:700!important;letter-spacing:-.01em}
+.kpi-val{color:var(--ux-head)!important;font-variant-numeric:tabular-nums}
+.kpi-lbl,.sk-kpi span,.sk-ctrl label{color:var(--ux-soft)!important;font-size:12px!important}
+.note-box{color:#5A4100!important}.insight-box{color:var(--ux-head)!important}
+.cnt,.num,.data-tbl td,.ov-n,.sk-crow b,.dn-facts dd{font-variant-numeric:tabular-nums}
+/* the India-Germany qualification guides (Requirements, internal) use the same scale */
+#tab-requirements td div,#tab-requirements .gloss-desc,#tab-requirements .meth-body,#tab-requirements p{font-size:13px!important;line-height:1.65;color:var(--ux-ink)!important}
+#tab-requirements .badge{font-size:12px}
+
+/* ---- tabs ------------------------------------------------------------------ */
+.tab-btn{color:var(--ux-soft)!important;font-size:13px!important;min-height:44px;white-space:nowrap;padding:10px 14px!important}
+.tab-btn.active{color:var(--ux-head)!important;border-bottom-color:#B47A00!important}
+.tab-btn[hidden]{display:none!important}
+#tab-nav{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:0 8px!important;align-items:center}
+.tab-sep{flex:none;width:1px;height:22px;background:#C9DADA;margin:0 6px}
+.dn-toggle{font-size:13px!important;min-height:36px}
+
+/* ---- header: internal badge and admin button -------------------------------- */
+.hdr-internal{flex-shrink:0;margin-left:12px;padding:3px 10px;border-radius:999px;background:#E5B04A;color:#2A1E00;
+  font-size:12px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.admin-slot{flex-shrink:0;margin-left:6px}
+.admin-btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:5px 12px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font:600 12.5px 'Outfit',sans-serif;
+  text-decoration:none;cursor:pointer;white-space:nowrap}
+.admin-btn:hover{background:rgba(255,255,255,.14)}
+.admin-btn.is-in{background:#E5B04A;border-color:#E5B04A;color:#2A1E00}
+.admin-btn.is-in:hover{background:#F0C46A}
+.admin-btn[disabled]{opacity:.7;cursor:default}
+
+/* ---- focus, skip link, motion ----------------------------------------------- */
+:focus-visible{outline:3px solid #B47A00!important;outline-offset:2px}
+.ux-skip{position:absolute;left:-999px;top:8px;background:var(--ux-head);color:#fff;padding:10px 16px;border-radius:6px;z-index:3000}
+.ux-skip:focus{left:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- data-ink: calmer cards ------------------------------------------------ */
+.card{box-shadow:0 1px 2px rgba(15,46,46,.05)!important}
+.kpi-card{box-shadow:none!important}
+
+/* ---- compact grid (Overview, Insights) ---------------------------------------- */
+.bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.bento > .card{margin:0!important;min-width:0}
+.bento > .span-2{grid-column:1 / -1}
+@media (max-width:1000px){.bento{grid-template-columns:1fr}}
+
+/* ---- Overview: the stakeholder questions, each a shortcut to its answer -------- */
+.q-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.q-strip-lbl{font-size:12.5px;font-weight:600;color:var(--ux-soft);margin-right:2px}
+.q-btn{min-height:36px;padding:5px 13px;border:1px solid #B9D3D1;border-radius:999px;background:#fff;color:var(--ux-ink);
+  font:500 13px 'Outfit',sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.q-btn b{color:var(--ux-head)}
+.q-btn:hover{border-color:#0F5B5A;background:#EEF6F5}
+
+/* ---- Data notes: Classifications and Methods folds -------------------------- */
+.dn-more{display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #D4E5E5}
+.dn-btn{min-height:34px;padding:5px 14px;border-radius:8px;border:1px solid #B9D3D1;background:#fff;color:var(--ux-head);
+  font:600 13px 'Outfit',sans-serif;cursor:pointer}
+.dn-btn:hover{background:#EEF6F5}
+.dn-btn.on{background:#0A3E3D;border-color:#0A3E3D;color:#fff}
+.dn-fold{margin-top:12px}
+.dn-fold[hidden]{display:none}
+.dn-lead{margin:0 0 10px;max-width:110ch}
+.dn-cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.dn-cols .gloss-block{padding:6px 0;border-bottom:1px solid #EEF4F4}
+.dn-list{margin:0;padding-left:18px;max-width:110ch}
+.dn-list li{margin:4px 0}
+@media (max-width:900px){.dn-cols{grid-template-columns:1fr}}
+
+/* ---- Validation (internal): section buttons stay in view while scrolling ----- */
+.val-jump{position:sticky;top:calc(var(--hdr-h,58px) + 48px);z-index:30;background:rgba(244,248,248,.96);
+  backdrop-filter:blur(4px);padding:8px 0;margin:10px 0 2px!important;border-bottom:1px solid #E1ECEB}
+.val-card{scroll-margin-top:calc(var(--hdr-h,58px) + 110px)!important}
+.val-jump button{font-size:13px!important;color:var(--ux-ink)!important}
+
+/* ---- Data Explorer (internal) ------------------------------------------------ */
+.ux-filters{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 10px}
+.ux-filters select,.ux-filters input{min-height:38px;border:1px solid var(--ux-line);border-radius:6px;font:400 13px 'Outfit',sans-serif;padding:4px 8px;background:#fff;color:var(--ux-ink)}
+.ux-filters input{min-width:260px}
+.ux-clear{min-height:38px;padding:4px 12px;border:1px solid var(--ux-line);border-radius:6px;background:#fff;cursor:pointer;font:500 13px 'Outfit',sans-serif;color:var(--ux-ink)}
+.ux-clear[disabled]{opacity:.45;cursor:default}
+.exp-wrap{max-height:70vh;overflow:auto}
+.exp-tbl{min-width:2400px}
+.exp-tbl td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.exp-sort{all:unset;cursor:pointer;font-weight:600}
+.exp-sort:focus-visible{outline:3px solid #B47A00}
+.exp-nav{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #D4E5E5;font-size:13px}
+
+/* ---- legends ------------------------------------------------------------------ */
+.ux-leg{display:flex;flex-wrap:wrap;gap:6px 18px;padding:2px 16px 8px;font-size:12.5px;color:var(--ux-ink)}
+.ux-leg i{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+
+/* ---- mobile ---------------------------------------------------------------------- */
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:900px){.grid-map,.grid-2,.grid-wide{grid-template-columns:1fr!important}}
+@media (max-width:700px){
+  .kpi-row{grid-template-columns:1fr 1fr!important;gap:8px!important}
+  .kpi-card{padding:12px!important}
+  .hdr-filters{width:100%}.hdr-filters select{flex:1 1 45%;min-height:40px}
+  .card-head{font-size:14px!important}
+  .admin-btn span{display:none}
+}
+@media (max-width:420px){.kpi-row{grid-template-columns:1fr!important}}
+
+/* folded chart notes: keep BA's fold (dashboard.css) winning over the type scale above */
+.card.has-note:not(.note-open) > .card-sub{font-size:0!important;line-height:0!important}
+.card.has-note:not(.note-open) > .card-sub .cls-tag{font-size:12px!important;line-height:1.5!important}

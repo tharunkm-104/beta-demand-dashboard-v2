@@ -8,7 +8,7 @@
   if (!host) return;
   var fmt = function (n) { return Number(n).toLocaleString("en-US"); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
-  var M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var M = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   function day(iso) { var d = new Date(iso + "T00:00:00"); return isNaN(d) ? iso : d.getDate() + " " + M[d.getMonth()] + " " + d.getFullYear(); }
 
   fetch("data/germany/overview.json?v=20261215-4").then(function (r) {

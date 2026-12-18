@@ -219,6 +219,7 @@ function skDrawConditions(panel, set){
 function skMedian(a){ if (!a.length) return null; a = a.slice().sort(function(x, y){ return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
 function skDrawFacts(panel, idx){
   var host = panel.querySelector('#sk-facts');
+  if (!host) return;   /* pay and days open now sit on the Insights tab */
   if (!idx.length){ host.innerHTML = '<div class="sk-empty">No counted postings in this view.</div>'; return; }
   function agg(list){
     var o = { n: list.length, ft: 0, pt: 0, either: 0, ns: 0, hybrid: 0, sal: 0, mins: [], maxs: [], days: [] };

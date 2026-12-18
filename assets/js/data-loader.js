@@ -417,8 +417,8 @@ function buildDATA(rawRows, diag, sector) {
       jobId:    pick(row, ["Posting_Key", "Job_ID", "JobId", "Job_Id", "ID"]) || "",
       visaTags: splitTags(pick(row, ["Visa_Tags"])),
       jobTags:  splitTags(pick(row, ["Job_Tags"])),
-      isicCode: pick(row, ["Employer_ISIC_4", "ISIC_4", "ISIC_Code"]) || "",
-      /* BA extras for the Validation and Visa & Language tabs */
+      isicCode: pick(row, ["Employer_ISIC_4", "ISIC_4", "ISIC_Code", "Employer_ISIC_2"]) || "",
+      /* BA extras for the Validation and Insights tabs */
       kldb5:    pick(row, ["KldB_5"]) || "",
       /* Skills tab: join key to the full-text sample, and the job facts every posting has */
       pkey:     pick(row, ["Posting_Key"]) || "",
@@ -430,6 +430,12 @@ function buildDATA(rawRows, diag, sector) {
       visaFlag: pick(row, ["Visa_Sponsorship_Flag"]) || "",
       relocFlag:pick(row, ["Relocation_Support_Flag"]) || "",
       cefr:     pick(row, ["German_CEFR_Level"]) || "",
+      /* internal Data Explorer and Insights */
+      city:     pick(row, ["City"]) || "",
+      titleDE:  pick(row, ["Title_DE"]) || "",
+      skill:    pick(row, ["Skill_Level"]) || "",
+      hard:     /^true$/i.test(pick(row, ["BA_Hard_To_Fill_Flag"]) || "") ? 1 : 0,
+      coreType: pick(row, ["Core_Employer_Type"]) || "",
       catClear: GATI_RULES.catClear(pick(row, ["Employer_Category"]),
                    pick(row, ["Employer_Category_Confidence_Level", "Employer_Category_Confidence"])) ? 1 : 0
     });
@@ -519,7 +525,8 @@ function buildDATA(rawRows, diag, sector) {
   var raw = { title: [], date: [], empKey: [], empCat: [], workType: [],
               visaTags: [], jobTags: [],
               kldb5: [], isic2: [], visaFlag: [], relocFlag: [], cefr: [],
-              pkey: [], empType: [], salMin: [], salMax: [], daysOpen: [] };
+              pkey: [], empType: [], salMin: [], salMax: [], daysOpen: [],
+              city: [], titleDE: [], skill: [], hard: [], coreType: [] };
   var seen = {};
   var byState = {}, byRole = {}, byIsco3 = {}, byIsco4 = {};
 
@@ -549,6 +556,7 @@ function buildDATA(rawRows, diag, sector) {
     raw.visaFlag.push(r.visaFlag); raw.relocFlag.push(r.relocFlag); raw.cefr.push(r.cefr);
     raw.pkey.push(r.pkey); raw.empType.push(r.empType);
     raw.salMin.push(r.salMin); raw.salMax.push(r.salMax); raw.daysOpen.push(isNaN(r.daysOpen) ? null : r.daysOpen);
+    raw.city.push(r.city); raw.titleDE.push(r.titleDE); raw.skill.push(r.skill); raw.hard.push(r.hard); raw.coreType.push(r.coreType);
 
     if (r.state) {
       var g = byState[r.state] || (byState[r.state] = { count: 0, roles: {}, emps: {} });
