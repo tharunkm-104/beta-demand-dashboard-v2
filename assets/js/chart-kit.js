@@ -57,7 +57,10 @@ function axV(extra){   /* value axis (numbers) */
     tickfont:{size:11, color:PAL.soft}, fixedrange:true }, extra||{});
 }
 function axC(extra){   /* category axis (labels) */
+  /* an invisible 8px tick puts a gap between each label and its bar
+     (Plotly 2.27 has no ticklabelstandoff) */
   return Object.assign({ showgrid:false, automargin:true,
+    ticks:'outside', ticklen:8, tickcolor:'rgba(0,0,0,0)',
     tickfont:{size:12, color:'#2A3535'}, fixedrange:true }, extra||{});
 }
 
