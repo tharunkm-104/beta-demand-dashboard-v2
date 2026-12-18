@@ -754,7 +754,7 @@ function hBar(id, items, opts){
                   '<extra></extra>'
   }], {
     xaxis: axV({ showticklabels:false, range:[0, maxV * 1.18] }),
-    yaxis: axC({ tickfont:{ size: opts.tick || 12, color:PAL.ink }, ticksuffix:'\u00a0\u00a0\u00a0' }),
+    yaxis: axC({ tickfont:{ size: opts.tick || 12, color:PAL.ink } }),
     bargap: s.length <= 3 ? 0.62 : (s.length <= 5 ? 0.5 : (s.length <= 8 ? 0.38 : 0.28)),
     margin:{ l:8, r: opts.rightPad || 56, t:10, b:8 }
   }, {
