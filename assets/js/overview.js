@@ -11,7 +11,7 @@
   var M = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   function day(iso) { var d = new Date(iso + "T00:00:00"); return isNaN(d) ? iso : d.getDate() + " " + M[d.getMonth()] + " " + d.getFullYear(); }
 
-  fetch("data/germany/overview.json?v=20261215-4").then(function (r) {
+  fetch("data/germany/overview.json?v=20261222").then(function (r) {
     if (!r.ok) throw new Error(r.status); return r.json();
   }).then(function (o) {
     var col = {}, lab = {};

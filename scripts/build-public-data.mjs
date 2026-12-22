@@ -98,12 +98,47 @@ function key(prefix, v) {
 }
 const collapse = v => (v == null ? "" : String(v)).replace(/\s+/g, " ").trim();
 
+/* State from postcode. Some postings carry a postcode and town but no state, because the town
+   was missing from the pipeline's town-to-state lookup. Those get the state that every other
+   posting with the same postcode carries (at least 90% agreement), else the state of the
+   3-digit postcode area (same rule). Postings with no location stay blank. */
+function postcodeStates(country) {
+  const full = new Map(), area = new Map();
+  const add = (m, k, st) => { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(st, (m.get(k).get(st) || 0) + 1); };
+  for (const file of readdirSync(join(SRC, country))) {
+    if (!file.endsWith(".csv")) continue;
+    const { head, rows } = parseCSV(readFileSync(join(SRC, country, file), "utf8"));
+    const iS = head.indexOf("State"), iP = head.indexOf("PLZ");
+    if (iS < 0 || iP < 0) return null;
+    for (const r of rows) {
+      const st = (r[iS] || "").trim(), plz = (r[iP] || "").trim();
+      if (st && /^\d{5}$/.test(plz)) { add(full, plz, st); add(area, plz.slice(0, 3), st); }
+    }
+  }
+  const pick = m => {
+    if (!m) return "";
+    let tot = 0, best = "", n = 0;
+    for (const [st, c] of m) { tot += c; if (c > n) { n = c; best = st; } }
+    return n / tot >= 0.9 ? best : "";
+  };
+  return plz => (/^\d{5}$/.test(plz) ? pick(full.get(plz)) || pick(area.get(plz.slice(0, 3))) : "");
+}
+let STATE_OF = null;
+
 function buildOne(country, file) {
   const src = join(SRC, country, file);
   const { head, rows } = parseCSV(readFileSync(src, "utf8"));
   const ix = name => head.findIndex(h => h.trim().toLowerCase() === name.toLowerCase());
   const col = Object.fromEntries([...KEEP, "Job_ID", "Company_Name", "Description", "Requirements"].map(c => [c, ix(c)]));
   const get = (r, c) => (col[c] >= 0 ? r[col[c]] || "" : "");
+  let filled = 0;
+  if (STATE_OF && col.State >= 0 && col.PLZ >= 0) {
+    for (const r of rows) {
+      if ((r[col.State] || "").trim()) continue;
+      const st = STATE_OF((r[col.PLZ] || "").trim());
+      if (st) { r[col.State] = st; filled++; }
+    }
+  }
 
   const keep = KEEP.filter(c => col[c] >= 0);
   const out = [keep.concat(ADDED).join(",")];
@@ -122,7 +157,7 @@ function buildOne(country, file) {
   }
   mkdirSync(join(OUT, country), { recursive: true });
   writeFileSync(join(OUT, country, file), out.join("\n") + "\n");
-  console.log(`${country}/${file}: ${rows.length} postings, ${head.length - keep.length} columns dropped, ${scrubbed} titles scrubbed`);
+  console.log(`${country}/${file}: ${rows.length} postings, ${head.length - keep.length} columns dropped, ${scrubbed} titles scrubbed, ${filled} states filled from postcode`);
 }
 
 const [onlyCountry, onlySector] = process.argv.slice(2);
@@ -132,6 +167,7 @@ if (!existsSync(SRC)) {
 }
 for (const country of readdirSync(SRC)) {
   if (onlyCountry && country !== onlyCountry) continue;
+  STATE_OF = postcodeStates(country);
   for (const file of readdirSync(join(SRC, country))) {
     if (!file.endsWith(".csv")) continue;
     if (onlySector && file !== onlySector + ".csv") continue;

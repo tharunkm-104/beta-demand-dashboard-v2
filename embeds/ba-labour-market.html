@@ -156,7 +156,7 @@ select{font:500 13px Outfit,sans-serif;color:var(--ink);padding:6px 28px 6px 10p
   function mlabel(ym){ var p = ym.split('-'); return MON[+p[1]-1] + ' ' + p[0]; }
   function mshort(ym){ var p = ym.split('-'); return MS[+p[1]-1] + ' ' + p[0].slice(2); }
 
-  fetch('../data/official/ba-labour-market.json?v=20261216-3').then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+  fetch('../data/official/ba-labour-market.json?v=20261222').then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(function(d){ D = d; init(); })
   .catch(function(e){ document.getElementById('app').innerHTML = '<div class="err">Could not load the BA figures (' + e.message + ').</div>'; post(); });
 
@@ -236,7 +236,7 @@ select{font:500 13px Outfit,sans-serif;color:var(--ink);padding:6px 28px 6px 10p
         hovertemplate:'<b>%{y}</b><br>Unemployed: %{x:,}<br>%{customdata}<extra></extra>' }
     ];
     var showPost = S.state === 'Germany' && S.level === 'all';
-    if (showPost) traces.push({ type:'bar', orientation:'h', name:'GATI collection: Jobbörse postings, 20 Nov 2026', y:y,
+    if (showPost) traces.push({ type:'bar', orientation:'h', name:'GATI collection: Jobbörse postings, 22 December 2026', y:y,
       x:codes.map(function(c){ return sec.postings[c] || 0; }), marker:{color:'#9CC5C4'},
       hovertemplate:'<b>%{y}</b><br>Postings in the GATI collection: %{x:,}<extra></extra>' });
     document.getElementById('occ-sub').textContent = 'Registered vacancies and unemployed per occupation group (KldB 2010)' +

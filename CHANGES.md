@@ -2,6 +2,14 @@
 
 Base: GATI-Foundation/beta-job-demand-version (BA Jobbörse data). StepStone data is no longer used.
 
+## Data refresh (22 December 2026)
+- BA Jobbörse feed replaced with the 22 December 2026 collection, the same files as GATI-Foundation/beta-job-demand-version main.
+  The previous feeds are kept as data/germany/<sector>-may-to-nov-2026.csv (not shown in the dashboard).
+- Rebuilt with it: overview.json, <sector>-skills.json, <sector>.meta.json, the posting counts in ba-labour-market.json.
+  Official BA statistics and ba-benchmark.json (June 2026) unchanged.
+- Landing page and the BA labour-market chart now say 22 December 2026; data notes take the date from the data.
+- Public data build fills missing states from the postcode (scripts/build-public-data.mjs).
+
 ## Tabs
 Public: Overview | Analysis | Regional Map | Occupations & Employers | Skills & Requirements | Insights | Data notes (button, right).
 Internal view only: Validation | Data Explorer | Requirements.

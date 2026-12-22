@@ -13,7 +13,7 @@ var SK_LEVEL = { '1': 'helper', '2': 'skilled', '3': 'specialist', '4': 'expert'
 
 function skLoad(){
   if (!SK.loading){
-    SK.loading = fetch('data/germany/' + APP.sector.id + '-skills.json?v=20261216-4')
+    SK.loading = fetch('data/germany/' + APP.sector.id + '-skills.json?v=20261222')
       .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function(d){ SK.data = d; return d; });
   }
